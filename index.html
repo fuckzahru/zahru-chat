@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>zahru chat</title>
+<style>
+:root{
+  --bg:#000; --fg:#eceeff; --dim:#7b80a6; --acc:#8fa0ff; --acc2:#c79bff;
+  --line:rgba(255,255,255,.09); --glass:rgba(255,255,255,.045);
+  --spring:cubic-bezier(.2,.9,.3,1.25); --ease:cubic-bezier(.22,.8,.26,1);
+}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#000;color:var(--fg);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow:hidden}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+.app{position:relative;z-index:1;height:100%;max-width:760px;margin:0 auto;display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top,0px) + 8px) 12px calc(env(safe-area-inset-bottom,0px) + 12px)}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 6px 14px}
+header h1{font-size:19px;font-weight:600;letter-spacing:.02em}
+header span{font-size:13px;color:var(--dim);display:flex;align-items:center;gap:8px}
+.dot{width:7px;height:7px;border-radius:50%;background:#555;transition:background .4s,box-shadow .4s}
+.live .dot{background:#6dffb0;box-shadow:0 0 10px #6dffb0;animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 3px #6dffb0;opacity:.6}}
+#feed{flex:1;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px;padding:4px 4px 10px;scroll-behavior:smooth;scrollbar-width:none;
+  mask-image:linear-gradient(transparent,#000 28px)}
+#feed::-webkit-scrollbar{display:none}
+.msg{max-width:78%;align-self:flex-start;transform-origin:0 100%;--r:-2.5deg;animation:msgin .85s var(--spring) both}
+.msg.me{align-self:flex-end;transform-origin:100% 100%;--r:2.5deg}
+@keyframes in{from{opacity:0;transform:translateY(18px) scale(.9)}to{opacity:1;transform:none}}
+.who{font-size:12px;color:var(--dim);margin:6px 12px 3px}
+.msg.me .who{text-align:right}
+.bub{padding:9px 14px;border-radius:18px 18px 18px 6px;background:var(--glass);border:1px solid var(--line);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow-wrap:anywhere;white-space:pre-wrap}
+.msg.me .bub{border-radius:18px 18px 6px 18px;background:linear-gradient(135deg,rgba(143,160,255,.24),rgba(199,155,255,.16));border-color:rgba(160,175,255,.3)}
+.empty{margin:auto;color:var(--dim);text-align:center;animation:in .8s var(--ease) both,bob 4.5s ease-in-out .8s infinite}
+form.bar{display:flex;gap:10px;align-items:flex-end;padding:8px;border-radius:26px;background:rgba(0,0,0,.72);border:1px solid var(--line);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);transition:border-color .35s,box-shadow .35s}
+form.bar:focus-within{border-color:rgba(143,160,255,.55);box-shadow:0 0 0 4px rgba(143,160,255,.08),0 0 40px rgba(143,160,255,.12)}
+textarea{flex:1;resize:none;max-height:140px;background:none;border:0;outline:0;color:var(--fg);font:inherit;padding:8px 6px 8px 12px}
+textarea::placeholder{color:#555a7c}
+button{font:inherit;cursor:pointer;border:0;color:#000;font-weight:600}
+#send{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;
+  transition:transform .25s var(--spring),opacity .25s,filter .25s}
+#send:hover{transform:scale(1.08);filter:brightness(1.15)}
+#send:active{transform:scale(.88)}
+#send:disabled{opacity:.3;transform:none;cursor:default}
+#send svg{width:19px;height:19px;transition:transform .35s var(--spring)}
+#send.go svg{transform:translate(26px,-26px) scale(.4);opacity:0}
+#gate{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(0,0,0,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  transition:opacity .8s var(--ease),visibility .8s,transform 1s var(--ease),filter 1s var(--ease)}
+#gate.off{opacity:0;visibility:hidden;transform:scale(1.08);filter:blur(12px)}
+#gate form{width:min(340px,86vw);text-align:center;display:flex;flex-direction:column;gap:14px}
+#gate h2{font-size:26px;font-weight:600}
+#gate p{color:var(--dim);font-size:14px}
+#gate input{background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:13px 16px;color:var(--fg);font:inherit;text-align:center;outline:0;transition:border-color .3s,box-shadow .3s}
+#gate input:focus{border-color:rgba(143,160,255,.6);box-shadow:0 0 30px rgba(143,160,255,.15)}
+#gate .submit{padding:13px;border-radius:14px;background:linear-gradient(135deg,var(--acc),var(--acc2));transition:transform .25s var(--spring),opacity .25s}
+#gate .submit:active{transform:scale(.96)}
+#gate .submit:disabled{opacity:.5}
+.tabs{display:grid;grid-template-columns:1fr 1fr;position:relative;padding:4px;border-radius:14px;background:var(--glass);border:1px solid var(--line)}
+.tabs button{background:none;color:var(--dim);padding:9px;border-radius:10px;position:relative;z-index:1;transition:color .3s}
+.tabs button.on{color:#000}
+.tabs i{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:10px;background:linear-gradient(135deg,var(--acc),var(--acc2));transition:transform .45s var(--spring)}
+.tabs.up i{transform:translateX(100%)}
+#authErr{min-height:20px;font-size:13px;color:#ff9aa8}
+@keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+#authForm.shake{animation:shake .4s}
+#out,#mem{background:none;color:var(--dim);font-weight:400;font-size:13px;padding:4px 8px;border-radius:8px;transition:color .25s}
+#out:hover,#mem:hover{color:var(--fg)}
+#mem[hidden]{display:none}
+#note{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:6;max-width:90vw;padding:10px 16px;border-radius:12px;background:#1a0b0b;border:1px solid #5a2a2a;color:#ffb0b0;font-size:13px;display:none}
+/* ---- more present motion ---- */
+#sky{animation:skyin 2.6s var(--ease) both}
+@keyframes skyin{from{opacity:0;transform:scale(1.18)}to{opacity:1;transform:none}}
+header{animation:drop .9s var(--ease) .15s both}
+form.bar{animation:rise 1s var(--spring) .3s both}
+@keyframes drop{from{opacity:0;transform:translateY(-22px)}to{opacity:1;transform:none}}
+@keyframes rise{from{opacity:0;transform:translateY(40px) scale(.95)}to{opacity:1;transform:none}}
+@keyframes msgin{
+  0%{opacity:0;transform:translateY(38px) scale(.8) rotate(var(--r));filter:blur(7px)}
+  55%{opacity:1;filter:blur(0)}
+  100%{opacity:1;transform:none;filter:none}}
+@keyframes glow{0%{box-shadow:0 0 0 0 rgba(143,160,255,.55),0 0 44px rgba(143,160,255,.5)}100%{box-shadow:0 0 0 14px rgba(143,160,255,0),0 0 0 rgba(143,160,255,0)}}
+@keyframes bob{50%{transform:translateY(-7px)}}
+.bub{animation:glow 1.7s ease-out .35s both;transition:transform .4s var(--spring),border-color .3s}
+.bub:hover{transform:translateY(-2px) scale(1.02);border-color:rgba(255,255,255,.24)}
+#send:hover{box-shadow:0 0 30px rgba(143,160,255,.6)}
+#gate form>*{animation:in .8s var(--ease) both}
+#gate form>:nth-child(1){animation-delay:.1s}#gate form>:nth-child(2){animation-delay:.22s}
+#gate form>:nth-child(3){animation-delay:.34s}#gate form>:nth-child(4){animation-delay:.46s}
+#gate form>:nth-child(5){animation-delay:.58s}#gate form>:nth-child(6){animation-delay:.7s}
+/* ---- ranks ---- */
+.rk{display:inline-block;margin-left:7px;padding:1px 8px;border:1px solid;border-radius:99px;font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;text-shadow:0 0 10px currentColor;animation:in .5s var(--spring) both}
+.rk[hidden],.del[hidden]{display:none}
+.msg.rkd .bub{border-color:color-mix(in srgb,var(--rk) 55%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--rk) 17%,transparent),var(--glass))}
+.del{background:none;color:var(--dim);font-weight:400;font-size:17px;line-height:1;padding:0 5px;margin-left:4px;opacity:0;transition:opacity .25s,color .2s,transform .25s var(--spring)}
+.msg:hover .del,.del:focus-visible{opacity:1}
+.del:hover{color:#ff7a8c;transform:scale(1.25)}
+@media (hover:none){.del{opacity:.55}}
+.msg.out{animation:msgout .45s var(--ease) both;pointer-events:none}
+@keyframes msgout{to{opacity:0;transform:scale(.7) translateY(-8px);filter:blur(6px)}}
+/* ---- members panel ---- */
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(380px,100vw);z-index:4;display:flex;flex-direction:column;gap:12px;
+  padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 16px);
+  background:rgba(0,0,0,.84);border-left:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  transform:translateX(105%);visibility:hidden;transition:transform .6s var(--spring),visibility .6s}
+#panel.open{transform:none;visibility:visible}
+.ph{display:flex;align-items:center;justify-content:space-between}
+.ph h3{font-size:18px;font-weight:600}
+#pclose{background:none;color:var(--dim);font-size:26px;line-height:1;font-weight:400;padding:0 8px;border-radius:8px;transition:color .2s,transform .3s var(--spring)}
+#pclose:hover{color:var(--fg);transform:rotate(90deg)}
+#pq{background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:10px 14px;color:var(--fg);font:inherit;outline:0;transition:border-color .3s}
+#pq:focus{border-color:rgba(143,160,255,.55)}
+#plist{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;scrollbar-width:none}
+#plist::-webkit-scrollbar{display:none}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:14px;background:var(--glass);border:1px solid var(--line)}
+.fresh .row{animation:in .55s var(--spring) both}
+.pn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row select{background:#000;color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font:inherit;outline:0;transition:border-color .25s}
+.row select:focus{border-color:rgba(143,160,255,.6)}
+.row .rk{margin-left:0;flex:none}
+.none{color:var(--dim);text-align:center;padding:18px 0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+
+<div class="app">
+  <header>
+    <h1>Nebula</h1>
+    <span id="status"><i class="dot"></i><b id="statusTxt" style="font-weight:400">connecting</b><button id="mem" type="button" hidden>Members</button><button id="out" type="button">Sign out</button></span>
+  </header>
+  <main id="feed" aria-live="polite"><div class="empty" id="empty">It's quiet out here.<br>Send the first message.</div></main>
+  <form class="bar" id="composer" autocomplete="off">
+    <textarea id="box" rows="1" maxlength="500" placeholder="Message the room" aria-label="Message"></textarea>
+    <button id="send" type="submit" aria-label="Send" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>
+    </button>
+  </form>
+</div>
+
+<aside id="panel" aria-hidden="true">
+  <div class="ph"><h3>Members</h3><button id="pclose" type="button" aria-label="Close">&times;</button></div>
+  <input id="pq" placeholder="Search members" aria-label="Search members" autocomplete="off">
+  <div id="plist"></div>
+</aside>
+<div id="gate">
+  <form id="authForm">
+    <h2>welcome to zahru chat</h2>
+    <p>sign in to join the chat.</p>
+    <div class="tabs" id="tabs"><i></i><button type="button" class="on" data-m="in">sign in</button><button type="button" data-m="up">Create account</button></div>
+    <input id="userIn" maxlength="20" placeholder="Username" autocomplete="username" autocapitalize="none" required aria-label="Username">
+    <input id="passIn" type="password" placeholder="Password" autocomplete="current-password" required aria-label="Password">
+    <div id="authErr" role="alert"></div>
+    <button class="submit" id="authGo" type="submit">sign in</button>
+  </form>
+</div>
+<div id="note"></div>
+
+<script>
+/* ---------- Starfield (pure black, 3 parallax layers, twinkle, shooting stars) ---------- */
+(()=>{
+  const c=document.getElementById('sky'),x=c.getContext('2d');
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let W,H,D,stars=[],shoots=[],mx=0,my=0,tx=0,ty=0,boost=0,rings=[];
+  const layers=[{n:.00012,s:.5,p:6},{n:.00007,s:.9,p:14},{n:.00003,s:1.5,p:28}];
+  function size(){
+    D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+    c.width=W*D;c.height=H*D;x.setTransform(D,0,0,D,0,0);
+    stars=[];
+    layers.forEach((L,i)=>{
+      const n=Math.round(W*H*L.n*3);
+      for(let k=0;k<n;k++)stars.push({x:Math.random()*W,y:Math.random()*H,r:L.s*(.5+Math.random()*.7),l:i,p:L.p,
+        t:Math.random()*6.28,sp:.4+Math.random()*1.4,h:Math.random()<.18?(Math.random()<.5?220:275):0});
+    });
+  }
+  addEventListener('resize',size);size();
+  addEventListener('nebula-pulse',e=>{boost=Math.min(1.6,boost+e.detail);if(!reduce)rings.push({r:10,a:.3*e.detail})});
+  addEventListener('pointermove',e=>{tx=(e.clientX/W-.5);ty=(e.clientY/H-.5)});
+  addEventListener('deviceorientation',e=>{if(e.gamma!=null){tx=e.gamma/60;ty=(e.beta-45)/90}});
+  function shoot(){
+    const a=Math.PI*(.18+Math.random()*.15),v=9+Math.random()*7;
+    shoots.push({x:Math.random()*W*.9,y:Math.random()*H*.4,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1});
+  }
+  let last=0,nextShoot=2500;
+  function frame(t){
+    const dt=Math.min(t-last,50);last=t;
+    mx+=(tx-mx)*.05;my+=(ty-my)*.05;boost*=.95;
+    x.clearRect(0,0,W,H);
+    for(const s of stars){
+      const tw=reduce?1:.55+.45*Math.sin(t*.001*s.sp+s.t);
+      let px=(s.x-mx*s.p+W*2)%W,py=(s.y-my*s.p+H*2)%H;py-=boost*s.p*.5;
+      x.globalAlpha=Math.min(1,tw*(.45+s.l*.25)*(1+boost*.8));
+      x.fillStyle=s.h?`hsl(${s.h} 90% 85%)`:'#fff';
+      x.beginPath();x.arc(px,py,s.r*(1+boost*.4),0,6.283);x.fill();
+      if(s.l===2&&s.r>1.3){x.globalAlpha*=.18;x.beginPath();x.arc(px,py,s.r*3.2,0,6.283);x.fill()}
+    }
+    if(!reduce){
+      nextShoot-=dt;if(nextShoot<0){shoot();nextShoot=1800+Math.random()*3800}
+      for(let i=shoots.length-1;i>=0;i--){
+        const m=shoots[i];m.x+=m.vx;m.y+=m.vy;m.life-=.018;
+        if(m.life<=0){shoots.splice(i,1);continue}
+        const g=x.createLinearGradient(m.x,m.y,m.x-m.vx*9,m.y-m.vy*9);
+        g.addColorStop(0,`rgba(255,255,255,${m.life})`);g.addColorStop(1,'rgba(255,255,255,0)');
+        x.globalAlpha=1;x.strokeStyle=g;x.lineWidth=1.6;x.beginPath();x.moveTo(m.x,m.y);x.lineTo(m.x-m.vx*9,m.y-m.vy*9);x.stroke();
+      }
+    }
+    for(let i=rings.length-1;i>=0;i--){
+      const r=rings[i];r.r+=Math.max(W,H)*.012;r.a-=.008;
+      if(r.a<=0){rings.splice(i,1);continue}
+      x.globalAlpha=r.a;x.strokeStyle='#9fb0ff';x.lineWidth=1.2;x.beginPath();x.arc(W/2,H-50,r.r,0,6.283);x.stroke();
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+
+<script>
+/* auth tabs: standalone so they work even if the firebase scripts are slow or blocked */
+(()=>{
+  const t=document.getElementById('tabs'),g=document.getElementById('authGo'),
+        p=document.getElementById('passIn'),e=document.getElementById('authErr');
+  t.addEventListener('click',ev=>{
+    const b=ev.target.closest('button[data-m]');if(!b)return;
+    const up=b.dataset.m==='up';
+    t.classList.toggle('up',up);
+    t.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+    g.textContent=up?'Create account':'Sign in';
+    p.autocomplete=up?'new-password':'current-password';
+    p.placeholder=up?'Choose a password (8+ characters)':'Password';
+    e.textContent='';
+  });
+  /* if the firebase module never loaded, say so instead of silently reloading the page */
+  document.getElementById('authForm').addEventListener('submit',ev=>{
+    ev.preventDefault();
+    if(!window.__nebulaReady){
+      e.textContent=location.protocol==='file:'
+        ?'Open this through a web server (like http://localhost:8000), not as a plain file.'
+        :"Firebase didn't load. Check your connection or ad blocker, then refresh.";
+    }
+  });
+})();
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,updateProfile,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,addDoc,query,orderBy,limitToLast,onSnapshot,serverTimestamp,doc,getDoc,setDoc,updateDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ====== Firebase web config ====== */
+const firebaseConfig = {
+  apiKey: "AIzaSyDrFcILV0_e_-I82GByvtCm-ggbNSYpW5Y",
+  authDomain: "zahruchat.firebaseapp.com",
+  projectId: "zahruchat",
+  storageBucket: "zahruchat.firebasestorage.app",
+  messagingSenderId: "846508565541",
+  appId: "1:846508565541:web:3210e99da1e36e6941cbcc"
+};
+const ROOM = "global"; // change this to make separate rooms
+
+const $=id=>document.getElementById(id);
+const feed=$('feed'),box=$('box'),send=$('send'),gate=$('gate'),note=$('note');
+const showNote=t=>{note.textContent=t;note.style.display='block';clearTimeout(showNote.t);showNote.t=setTimeout(()=>{note.style.display='none'},6000)};
+const setLive=(on,txt)=>{$('status').classList.toggle('live',on);$('statusTxt').textContent=txt};
+
+if(firebaseConfig.apiKey==="YOUR_API_KEY") showNote("Add your Firebase config at the top of the script to go live.");
+
+window.__nebulaReady=true;
+const SUFFIX="@nebula.chat"; // usernames become internal emails, so Firebase handles hashing and sessions
+const EMPTY='<div class="empty" id="empty">It\'s quiet out here.<br>Send the first message.</div>';
+let uid=null,name="",db,auth,unsub=null,ready=false;
+
+try{
+  const app=initializeApp(firebaseConfig);
+  auth=getAuth(app);db=getFirestore(app);
+  onAuthStateChanged(auth,u=>{
+    if(u){
+      uid=u.uid;name=u.displayName||u.email.split("@")[0];
+      gate.classList.add('off');setLive(true,"online");listen();
+      if(u.displayName)ensureProfile(u,u.displayName).catch(console.error);
+    }else{
+      uid=null;name="";stop();gate.classList.remove('off');setLive(false,"signed out");
+    }
+  });
+}catch(e){console.error(e);setLive(false,"offline")}
+
+/* auth form */
+const tabs=$('tabs'),err=$('authErr'),go=$('authGo'),form=$('authForm');
+const isUp=()=>tabs.classList.contains('up');
+const fail=t=>{err.textContent=t;form.classList.remove('shake');void form.offsetWidth;form.classList.add('shake')};
+const MSG={
+  "auth/invalid-credential":"Wrong username or password.",
+  "auth/user-not-found":"Wrong username or password.",
+  "auth/wrong-password":"Wrong username or password.",
+  "auth/email-already-in-use":"That username is taken. Try another.",
+  "auth/weak-password":"Use a stronger password (8+ characters).",
+  "auth/too-many-requests":"Too many attempts. Wait a minute and try again.",
+  "auth/admin-restricted-operation":"Sign-ups are turned off. Enable \"create (sign-up)\" in Firebase Authentication settings.",
+  "auth/operation-not-allowed":"Enable Email/Password sign-in in the Firebase console.",
+  "auth/configuration-not-found":"Enable Email/Password sign-in in the Firebase console.",
+  "auth/invalid-email":"That username can't be used. Try letters and numbers only.",
+  "auth/api-key-not-valid.-please-pass-a-valid-api-key.":"The Firebase API key is invalid.",
+  "auth/network-request-failed":"Network error. Check your connection."
+};
+form.addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(!auth)return fail("Firebase isn't configured yet.");
+  const u=$('userIn').value.trim(),p=$('passIn').value;
+  if(!/^[A-Za-z0-9_]{3,20}$/.test(u))return fail("Usernames use 3-20 letters, numbers or underscores.");
+  if(p.length<8)return fail("Use a password with at least 8 characters.");
+  go.disabled=true;err.textContent='';
+  const email=u.toLowerCase()+SUFFIX;
+  try{
+    if(isUp()){
+      const c=await createUserWithEmailAndPassword(auth,email,p);
+      await updateProfile(c.user,{displayName:u});
+      await c.user.getIdToken(true); // refresh so the display name is in the token the rules check
+      name=u;await ensureProfile(c.user,u).catch(console.error);
+    }else await signInWithEmailAndPassword(auth,email,p);
+    $('passIn').value='';
+  }catch(x){console.error(x);fail(MSG[x.code]||("Something went wrong ("+(x.code||x.message)+")."))}
+  go.disabled=false;
+});
+$('out').addEventListener('click',()=>signOut(auth));
+
+/* profiles + realtime listeners */
+async function ensureProfile(user,nm){
+  const ref=doc(db,"users",user.uid),snap=await getDoc(ref);
+  if(!snap.exists())await setDoc(ref,{name:nm,rank:"member",createdAt:serverTimestamp()});
+  else if(snap.data().name!==nm)await updateDoc(ref,{name:nm});
+}
+function listen(){
+  if(unsub||!db)return;
+  const subs=[],soft=e=>console.error(e);
+  subs.push(onSnapshot(collection(db,"ranks"),sn=>{ranks={};sn.forEach(d=>ranks[d.id]=d.data());refreshAll()},soft));
+  subs.push(onSnapshot(collection(db,"users"),sn=>{
+    sn.docChanges().forEach(c=>{if(c.type==="removed"){delete userRank[c.doc.id];delete userName[c.doc.id]}else{const u=c.doc.data();userRank[c.doc.id]=u.rank||"member";userName[c.doc.id]=u.name||""}});
+    refreshAll();
+  },soft));
+  const q=query(collection(db,"rooms",ROOM,"messages"),orderBy("ts"),limitToLast(100));
+  subs.push(onSnapshot(q,snap=>{
+    const first=!ready;ready=true;let i=0;
+    snap.docChanges().forEach(ch=>{
+      if(ch.type==="added")add(ch.doc.id,ch.doc.data({serverTimestamps:"estimate"}),first?Math.min(i++*55,1000):0,!first);
+      else if(ch.type==="removed"){
+        const el=feed.querySelector('[data-id="'+ch.doc.id+'"]');
+        if(el){el.classList.add('out');setTimeout(()=>{el.remove();if(!feed.children.length)feed.innerHTML=EMPTY},450)}
+      }
+    });
+  },e=>{console.error(e);setLive(false,"offline");showNote("Can't read messages. Check your Firestore rules.")}));
+  unsub=()=>subs.forEach(f=>f());
+}
+function stop(){if(unsub)unsub();unsub=null;ready=false;ranks={};userRank={};userName={};closePanel();$('mem').hidden=true;feed.innerHTML=EMPTY}
+
+const hue=s=>{let h=0;for(const ch of s)h=(h*31+ch.charCodeAt(0))%360;return h};
+let ranks={},userRank={},userName={};
+const rankOf=id=>userRank[id]||"member";
+const canDel=()=>!!(uid&&ranks[rankOf(uid)]&&ranks[rankOf(uid)].canDelete);
+function decorate(m){
+  const id=m.dataset.uid,key=rankOf(id),r=ranks[key],special=key!=="member"&&!!r;
+  const nm=m.querySelector('.nm'),bd=m.querySelector('.rk'),del=m.querySelector('.del');
+  if(special){
+    const c=r.color||"#8fa0ff";
+    bd.textContent=r.label||key;bd.style.color=c;bd.style.borderColor=c;bd.hidden=false;
+    nm.style.color=c;m.style.setProperty('--rk',c);m.classList.toggle('rkd',!!r.glow);
+  }else{
+    bd.hidden=true;m.classList.remove('rkd');
+    nm.style.color=m.classList.contains('me')?'':`hsl(${hue(id||nm.textContent)} 75% 76%)`;
+  }
+  del.hidden=!canDel();
+}
+const levelOf=id=>(ranks[id]&&Number(ranks[id].level))||0;
+const canManage=()=>!!(uid&&ranks[rankOf(uid)]&&ranks[rankOf(uid)].canManage);
+function refreshAll(){
+  feed.querySelectorAll('.msg').forEach(decorate);
+  $('mem').hidden=!canManage();
+  if(!canManage())closePanel();else if(panel.classList.contains('open'))renderMembers();
+}
+function add(id,d,delay=0,live=false){
+  $('empty')?.remove();
+  const near=feed.scrollHeight-feed.scrollTop-feed.clientHeight<140;
+  const me=d.uid===uid;
+  const m=document.createElement('div');m.className='msg'+(me?' me':'');m.dataset.id=id;m.dataset.uid=d.uid||'';
+  const w=document.createElement('div');w.className='who';
+  const nm=document.createElement('span');nm.className='nm';nm.textContent=d.name||"anon";
+  const bd=document.createElement('span');bd.className='rk';bd.hidden=true;
+  const del=document.createElement('button');del.type='button';del.className='del';del.textContent='\u00d7';del.title='Delete message';del.hidden=true;
+  del.onclick=()=>deleteDoc(doc(db,"rooms",ROOM,"messages",id)).catch(e=>{console.error(e);showNote("Couldn't delete that message.")});
+  w.append(nm,bd,del);
+  const b=document.createElement('div');b.className='bub';b.textContent=d.text;
+  if(delay){m.style.animationDelay=delay+'ms';b.style.animationDelay=(delay+450)+'ms'}
+  m.append(w,b);feed.append(m);decorate(m);
+  if(live)window.dispatchEvent(new CustomEvent('nebula-pulse',{detail:me?1:.7}));
+  if(near||me)requestAnimationFrame(()=>feed.scrollTo({top:feed.scrollHeight,behavior:'smooth'}));
+}
+
+/* members panel: people with canManage can set ranks below their own (rules enforce it too) */
+const panel=$('panel'),plist=$('plist'),pq=$('pq');
+function openPanel(){
+  panel.classList.add('open');panel.setAttribute('aria-hidden','false');
+  plist.classList.add('fresh');renderMembers();setTimeout(()=>plist.classList.remove('fresh'),1000);
+}
+function closePanel(){panel.classList.remove('open');panel.setAttribute('aria-hidden','true')}
+$('mem').onclick=()=>panel.classList.contains('open')?closePanel():openPanel();
+$('pclose').onclick=closePanel;
+addEventListener('keydown',e=>{if(e.key==='Escape')closePanel()});
+pq.addEventListener('input',renderMembers);
+function renderMembers(){
+  const ae=document.activeElement;
+  if(!canManage()||(plist.contains(ae)&&ae.tagName==='SELECT'))return;
+  const mine=levelOf(rankOf(uid)),f=pq.value.trim().toLowerCase();
+  const opts=[["member","Member",0],...Object.entries(ranks).filter(([k])=>k!=="member"&&levelOf(k)<mine).map(([k,r])=>[k,r.label||k,levelOf(k)])]
+    .sort((a,b)=>a[2]-b[2]);
+  const ids=Object.keys(userName).filter(id=>id!==uid&&(userName[id]||"").toLowerCase().includes(f))
+    .sort((a,b)=>levelOf(rankOf(b))-levelOf(rankOf(a))||(userName[a]||"").localeCompare(userName[b]||""));
+  plist.textContent="";
+  if(!ids.length){const n=document.createElement('div');n.className='none';n.textContent='No members found.';plist.append(n);return}
+  ids.forEach((id,i)=>{
+    const key=rankOf(id),r=ranks[key];
+    const row=document.createElement('div');row.className='row';
+    if(plist.classList.contains('fresh'))row.style.animationDelay=Math.min(i*40,480)+'ms';
+    const nm=document.createElement('span');nm.className='pn';nm.textContent=userName[id]||"unknown";
+    row.append(nm);
+    if(levelOf(key)<mine){
+      const sel=document.createElement('select');sel.setAttribute('aria-label','Rank for '+nm.textContent);
+      const list=opts.some(o=>o[0]===key)?opts:[...opts,[key,(r&&r.label)||key,levelOf(key)]];
+      list.forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;sel.append(o)});
+      sel.value=key;
+      sel.onchange=()=>{
+        const v=sel.value;sel.blur();
+        updateDoc(doc(db,"users",id),{rank:v}).catch(e=>{console.error(e);showNote("Couldn't change that rank. Check your rules.");renderMembers()});
+      };
+      row.append(sel);
+    }else{
+      const b=document.createElement('span');b.className='rk';b.textContent=(r&&r.label)||key;
+      if(r&&r.color){b.style.color=r.color;b.style.borderColor=r.color}else{b.style.color='var(--dim)'}
+      row.append(b);
+    }
+    plist.append(row);
+  });
+}
+
+/* composer */
+const grow=()=>{box.style.height='auto';box.style.height=Math.min(box.scrollHeight,140)+'px';send.disabled=!box.value.trim()};
+box.addEventListener('input',grow);
+box.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('composer').requestSubmit()}});
+$('composer').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const text=box.value.trim();if(!text||!db||!uid)return;
+  box.value='';grow();
+  window.dispatchEvent(new CustomEvent('nebula-pulse',{detail:.8}));send.classList.add('go');setTimeout(()=>send.classList.remove('go'),380);
+  try{
+    await addDoc(collection(db,"rooms",ROOM,"messages"),{text,name:name||"anon",uid,ts:serverTimestamp()});
+  }catch(err){console.error(err);showNote("Message failed to send. Check your Firestore rules.")}
+});
+</script>
+</body>
+</html>
