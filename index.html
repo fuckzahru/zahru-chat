@@ -22,7 +22,7 @@ header span{font-size:13px;color:var(--dim);display:flex;align-items:center;gap:
 .dot{width:7px;height:7px;border-radius:50%;background:#555;transition:background .4s,box-shadow .4s}
 .live .dot{background:#6dffb0;box-shadow:0 0 10px #6dffb0;animation:pulse 2.4s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.55}}
-#feed{flex:1;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px;padding:4px 4px 10px;scroll-behavior:smooth;scrollbar-width:none;
+#feed{flex:1;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px;padding:4px 4px 10px;scrollbar-width:none;
   mask-image:linear-gradient(transparent,#000 28px)}
 #feed::-webkit-scrollbar{display:none}
 .msg{max-width:78%;align-self:flex-start;transform-origin:0 100%;--r:-2.5deg;animation:msgin .5s var(--spring) backwards}
@@ -225,12 +225,18 @@ header h1{background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-
 #editBox{width:100%;display:flex;flex-direction:column;gap:8px;text-align:left}
 #editBox .acts{justify-content:center}
 #editBox label{font-size:11px;font-weight:600;color:var(--dim);margin-top:2px}
-#stSel,#stTxt,#bioIn{width:100%;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--fg);font:inherit;outline:0;transition:border-color .25s}
+#stSel,#stTxt,#bioIn,#fmIn{width:100%;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--fg);font:inherit;outline:0;transition:border-color .25s}
 #stSel{background:#000}
-#stSel:focus,#stTxt:focus,#bioIn:focus{border-color:rgba(143,160,255,.6)}
+#stSel:focus,#stTxt:focus,#bioIn:focus,#fmIn:focus{border-color:rgba(143,160,255,.6)}
 #bioIn{flex:none;resize:none;max-height:none}
 #bioCt{align-self:flex-end;font-size:11px;color:var(--dim)}
 #saveProf{align-self:center;margin-top:2px}
+/* ---- last.fm ---- */
+#fmBox a{display:block;color:var(--fg);font-size:14px;text-decoration:none;overflow-wrap:anywhere}
+#fmBox a:hover{text-decoration:underline}
+#fmTrack{text-transform:none}
+#fmBox #fmUser{color:var(--dim);font-size:12.5px}
+.mrow .st.np{color:var(--acc)}
 /* ---- low-end mode: set automatically by the starfield when the device is slow ---- */
 .lowfx #feed{mask-image:none}
 .lowfx #sky,.lowfx .logo,.lowfx .empty,.lowfx .live .dot{animation:none}
@@ -272,6 +278,7 @@ header h1{background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-
     <p id="profLine"></p>
     <p class="pst" id="profStatusTxt" hidden></p>
     <div class="pbox" id="bioBox"><h5>about</h5><p id="profBio"></p></div>
+    <div class="pbox" id="fmBox" hidden><h5 id="fmHead">last.fm</h5><a id="fmTrack" target="_blank" rel="noopener noreferrer" hidden></a><a id="fmUser" target="_blank" rel="noopener noreferrer"></a></div>
     <div class="pbox" id="joinBox"><h5>joined</h5><p id="profJoined"></p></div>
     <div id="editBox" hidden>
       <div class="acts"><button id="pickBtn" type="button">change photo</button><button id="rmBtn" type="button" class="ghost">remove</button></div>
@@ -282,6 +289,8 @@ header h1{background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-
       <label for="bioIn">bio</label>
       <textarea id="bioIn" rows="3" maxlength="160" placeholder="write a short bio"></textarea>
       <span id="bioCt">0/160</span>
+      <label for="fmIn">last.fm username</label>
+      <input id="fmIn" maxlength="15" placeholder="leave empty to hide" autocomplete="off" autocapitalize="none" spellcheck="false">
       <button id="saveProf" type="button">save profile</button>
     </div>
     <p id="profErr"></p>
@@ -425,7 +434,13 @@ const firebaseConfig = {
 };
 const ROOM = "global"; // change this to make separate rooms
 
+/* ====== Last.fm ======
+   Paste your API key (NOT the shared secret) between the quotes. Free: https://www.last.fm/api/account/create
+   Anyone who views this page can see the key. Left empty, profiles still link to Last.fm, without "now playing". */
+const LASTFM_API_KEY = "";
+
 const $=id=>document.getElementById(id);
+const FM_NAME=/^[A-Za-z0-9_-]{2,15}$/;
 const feed=$('feed'),box=$('box'),send=$('send'),gate=$('gate'),note=$('note');
 const showNote=t=>{note.textContent=t;note.style.display='block';clearTimeout(showNote.t);showNote.t=setTimeout(()=>{note.style.display='none'},6000)};
 const setLive=(on,txt)=>{$('status').classList.toggle('live',on);$('statusTxt').textContent=txt};
@@ -495,8 +510,8 @@ form.addEventListener('submit',async e=>{
   go.disabled=false;
 });
 $('out').addEventListener('click',()=>{
-  const id=uid;stopTyping();stopBeat();closeProf();
-  Promise.resolve(id&&deleteDoc(doc(db,"presence",id)).catch(()=>{})).then(()=>signOut(auth));
+  stopTyping();stopBeat();closeProf();
+  leave().then(()=>signOut(auth));
 });
 
 /* profiles + realtime listeners */
@@ -512,11 +527,11 @@ function listen(){
   subs.push(onSnapshot(collection(db,"users"),sn=>{
     sn.docChanges().forEach(c=>{
       const id=c.doc.id;
-      if(c.type==="removed"){delete userRank[id];delete userName[id];delete userPhoto[id];delete userBio[id];delete userStatus[id];delete userStText[id];delete userJoined[id]}
+      if(c.type==="removed"){delete userRank[id];delete userName[id];delete userPhoto[id];delete userBio[id];delete userStatus[id];delete userStText[id];delete userJoined[id];delete userFm[id]}
       else{
         const u=c.doc.data({serverTimestamps:"estimate"});
         userRank[id]=u.rank||"member";userName[id]=u.name||"";userPhoto[id]=u.photo||"";
-        userBio[id]=u.bio||"";userStatus[id]=u.status||"online";userStText[id]=u.statusText||"";
+        userBio[id]=u.bio||"";userFm[id]=FM_NAME.test(u.lastfm||"")?u.lastfm:"";userStatus[id]=u.status||"online";userStText[id]=u.statusText||"";
         userJoined[id]=u.createdAt&&u.createdAt.toMillis?u.createdAt.toMillis():0;
       }
     });
@@ -532,7 +547,7 @@ function listen(){
       const id=c.doc.id;
       if(c.type==="removed"){delete pres[id];return}
       const x=c.doc.data({serverTimestamps:"estimate"}),ts=x.ts&&x.ts.toMillis?x.ts.toMillis():Date.now();
-      pres[id]={ts,idle:!!x.idle};
+      pres[id]={ts,idle:!!x.idle,off:!!x.off};
       if(id===uid&&!c.doc.metadata.hasPendingWrites)skew=ts-Date.now();   /* keep "online" honest if this device's clock is off */
     });
     queueSide();
@@ -544,17 +559,17 @@ function listen(){
       if(ch.type==="added")add(ch.doc.id,ch.doc.data({serverTimestamps:"estimate"}),first&&k>=from?(k-from)*55:0,!first,first&&k<from);
       else if(ch.type==="removed"){
         const el=feed.querySelector('[data-id="'+ch.doc.id+'"]');
-        if(el){el.classList.add('out');setTimeout(()=>{el.remove();if(!feed.children.length)feed.innerHTML=EMPTY},450)}
+        if(el){el.classList.add('out');setTimeout(()=>{if(el.isConnected)removeMsg(el)},450)}
       }
     });
-    if(first){feed.style.scrollBehavior='auto';feed.scrollTop=feed.scrollHeight;feed.style.scrollBehavior=''}
+    if(first){pinned=true;follow()}
   },e=>{console.error(e);setLive(false,"offline");showNote("Can't read messages. Check your Firestore rules.")}));
   unsub=()=>subs.forEach(f=>f());
 }
-function stop(){if(unsub)unsub();unsub=null;ready=false;ranks={};userRank={};userName={};userPhoto={};userBio={};userStatus={};userStText={};userJoined={};pres={};typers={};nextAt=0;stopBeat();renderTyping();closePanel();closeProf();clearReply();side.classList.remove('open');sbody.textContent='';lastSig='';$('mem').hidden=true;feed.innerHTML=EMPTY}
+function stop(){if(unsub)unsub();unsub=null;ready=false;ranks={};userRank={};userName={};userPhoto={};userBio={};userStatus={};userStText={};userJoined={};pres={};typers={};nextAt=0;stopBeat();renderTyping();closePanel();closeProf();clearReply();side.classList.remove('open');sbody.textContent='';lastSig='';$('mem').hidden=true;feed.innerHTML=EMPTY;pinned=true;lastTop=0;userFm={}}
 
 const hue=s=>{let h=0;for(const ch of s)h=(h*31+ch.charCodeAt(0))%360;return h};
-let ranks={},userRank={},userName={},userPhoto={},typers={},userBio={},userStatus={},userStText={},userJoined={},pres={};
+let userFm={},ranks={},userRank={},userName={},userPhoto={},typers={},userBio={},userStatus={},userStText={},userJoined={},pres={};
 const rankOf=id=>userRank[id]||"member";
 const canDel=()=>!!(uid&&ranks[rankOf(uid)]&&ranks[rankOf(uid)].canDelete);
 const PHOTO_OK=/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+\/=]+$/;
@@ -590,13 +605,42 @@ const levelOf=id=>(ranks[id]&&Number(ranks[id].level))||0;
 const canManage=()=>!!(uid&&ranks[rankOf(uid)]&&ranks[rankOf(uid)].canManage);
 function refreshAll(){
   feed.querySelectorAll('.msg').forEach(decorate);
+  follow();   /* rank badges that load late can make messages taller */
   $('mem').hidden=!canManage();
   paintMine();queueSide();
   if(!canManage())closePanel();else if(panel.classList.contains('open'))renderMembers();
 }
+/* auto scroll: "pinned" remembers whether the reader wants to stay at the bottom. Only scrolling up turns it off,
+   so a burst of messages or a half-finished smooth scroll can't lose it. */
+let pinned=true,lastTop=0;
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+const gap=()=>feed.scrollHeight-feed.scrollTop-feed.clientHeight;
+function follow(smooth=false){
+  if(!pinned)return;
+  feed.scrollTo({top:feed.scrollHeight,behavior:smooth&&!calm.matches&&!document.hidden?'smooth':'instant'});
+}
+feed.addEventListener('scroll',()=>{
+  const t=feed.scrollTop,g=gap();
+  if(g<=2||(g<40&&t>lastTop))pinned=true;
+  else if(t<lastTop-1)pinned=false;
+  lastTop=t;
+},{passive:true});
+/* the feed shrinks when the message box grows, the reply bar opens, or the phone keyboard shows */
+if(window.ResizeObserver)new ResizeObserver(()=>follow()).observe(feed);else addEventListener('resize',()=>follow());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)follow()});
+function removeMsg(el){
+  /* browsers without scroll anchoring would otherwise slide the text while someone reads older messages */
+  const fix=!pinned&&!(window.CSS&&CSS.supports('overflow-anchor','auto'))&&el.getBoundingClientRect().top<feed.getBoundingClientRect().top;
+  const h=fix?el.offsetHeight+6:0;
+  el.remove();
+  if(!feed.children.length){feed.innerHTML=EMPTY;pinned=true}
+  if(fix)feed.scrollTop-=h;
+  lastTop=feed.scrollTop;
+  follow();
+}
 function add(id,d,delay=0,live=false,still=false){
   $('empty')?.remove();
-  const near=live&&feed.scrollHeight-feed.scrollTop-feed.clientHeight<140;
+  lastTop=feed.scrollTop;
   const me=d.uid===uid;
   const prev=feed.lastElementChild;
   const cont=!!(prev&&prev.classList.contains('msg')&&!prev.classList.contains('out')&&prev.dataset.uid===(d.uid||''));
@@ -630,7 +674,7 @@ function add(id,d,delay=0,live=false,still=false){
   if(delay)m.style.animationDelay=delay+'ms';
   body.append(w,bl);m.append(av,body);feed.append(m);decorate(m);
   if(live)window.dispatchEvent(new CustomEvent('nebula-pulse',{detail:me?1:.7}));
-  if(live&&(near||me))requestAnimationFrame(()=>feed.scrollTo({top:feed.scrollHeight,behavior:'smooth'}));
+  follow(live);
 }
 
 /* members panel: people with canManage can set ranks below their own (rules enforce it too) */
@@ -708,10 +752,11 @@ function openProf(id){
   if(!id)return;
   profId=id;
   if(id===uid){
-    $('stSel').value=userStatus[uid]||'online';$('stTxt').value=userStText[uid]||'';$('bioIn').value=userBio[uid]||'';
+    $('stSel').value=userStatus[uid]||'online';$('stTxt').value=userStText[uid]||'';$('fmIn').value=userFm[uid]||'';$('bioIn').value=userBio[uid]||'';
     $('bioCt').textContent=$('bioIn').value.length+'/160';
   }
   paintProf();prof.classList.add('open');prof.setAttribute('aria-hidden','false');
+  fmRefresh();
 }
 function closeProf(){prof.classList.remove('open');prof.setAttribute('aria-hidden','true');profErr('');profId=null}
 function paintProf(){
@@ -721,12 +766,17 @@ function paintProf(){
   $('profName').textContent=nm;
   const key=ranks[rankOf(id)]?rankOf(id):"member",r=ranks[key],rk=$('profRank');
   if(key!=="member"&&r){const c=r.color||'#8fa0ff';rk.textContent=r.label||key;rk.style.color=c;rk.style.borderColor=c;rk.hidden=false}else rk.hidden=true;
-  const st=statusOf(id);$('bigSd').dataset.s=st;$('profLine').textContent=STL[st];
+  const st=statusOf(id);$('bigSd').dataset.s=st;
+  let line=STL[st];
+  if(mine&&userStatus[id]==='invisible')line='invisible (you appear offline)';
+  else if(st==='offline'&&userStatus[id]!=='invisible'&&pres[id]&&pres[id].ts>0)line+=' \u00b7 last seen '+ago(nowS()-pres[id].ts);
+  $('profLine').textContent=line;
   const stt=userStText[id]||'';$('profStatusTxt').textContent=stt;$('profStatusTxt').hidden=mine||!stt;
   const bio=userBio[id]||'';
   $('bioBox').hidden=mine;$('profBio').textContent=bio||'no bio yet.';$('profBio').classList.toggle('dim',!bio);
   const j=userJoined[id];
   $('joinBox').hidden=!j;if(j)$('profJoined').textContent=new Date(j).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'});
+  paintFm(id,st);
   $('editBox').hidden=!mine;$('out').hidden=!mine;
   $('rmBtn').hidden=!photoOf(id);
 }
@@ -765,29 +815,123 @@ $('rmBtn').onclick=()=>updateDoc(doc(db,"users",uid),{photo:deleteField()}).catc
 $('bioIn').addEventListener('input',()=>{$('bioCt').textContent=$('bioIn').value.length+'/160'});
 $('saveProf').onclick=async()=>{
   if(!uid)return;
+  const lastfm=$('fmIn').value.trim();
+  if(lastfm&&!FM_NAME.test(lastfm))return profErr("that doesn't look like a last.fm username.");
   const bio=$('bioIn').value.trim().slice(0,160),statusText=$('stTxt').value.trim().slice(0,40),status=$('stSel').value;
   profErr('saving...');
   try{
     await updateDoc(doc(db,"users",uid),{bio,statusText,status});
+    if(lastfm!==(userFm[uid]||'')){
+      /* saved on its own so that rules which don't allow this field yet can't block the rest of the profile */
+      try{await updateDoc(doc(db,"users",uid),{lastfm:lastfm||deleteField()});userFm[uid]=lastfm;paintProf();queueSide();fmRefresh()}
+      catch(x){console.error(x);return profErr("profile saved, but not last.fm. check your rules.")}
+    }
     profErr('saved');setTimeout(()=>{if($('profErr').textContent==='saved')profErr('')},1600);
   }catch(x){console.error(x);profErr("couldn't save that. check your rules.")}
 };
 
 /* presence: a tiny heartbeat doc at presence/{uid}. Someone counts as online if it's fresh and they haven't chosen invisible. */
-const STAT_MS=190000;let skew=0,hb=null;
+/* presence: heartbeat doc at presence/{uid} = {ts, idle, off}.
+   online  = fresh heartbeat (<110s old) and not marked off
+   idle    = you picked idle, OR this tab is hidden / you haven't touched anything for 5 min (unless another tab of yours is active)
+   offline = no fresh heartbeat, explicit "off" written on close/sign-out, or you picked invisible */
+const STAT_MS=110000,IDLE_MS=300000,BEAT_MS=40000;
+let skew=0,hb=null,idleChk=null,lastActive=Date.now(),lastStamp=0,sentIdle=false;
+const TAB=Math.random().toString(36).slice(2),ACT_KEY='zchat_act';
 const nowS=()=>Date.now()+skew;
 function statusOf(id){
   const ch=userStatus[id]||'online',p=pres[id];
-  if(ch==='invisible'||!p||nowS()-p.ts>STAT_MS)return 'offline';
+  if(ch==='invisible'||!p||p.off||nowS()-p.ts>STAT_MS)return 'offline';
   if(ch==='dnd')return 'dnd';
   return (ch==='idle'||p.idle)?'idle':'online';
 }
-function beat(){if(db&&uid)setDoc(doc(db,"presence",uid),{ts:serverTimestamp(),idle:document.hidden}).catch(()=>{})}
-function startBeat(){stopBeat();beat();hb=setInterval(beat,75000)}
-function stopBeat(){clearInterval(hb);hb=null}
-document.addEventListener('visibilitychange',()=>{if(uid)beat()});
-addEventListener('pageshow',()=>{if(uid)beat()});
-addEventListener('pagehide',()=>{if(db&&uid)deleteDoc(doc(db,"presence",uid)).catch(()=>{})});
+const ownActive=()=>!document.hidden&&Date.now()-lastActive<IDLE_MS;
+function otherTabActive(){
+  try{const [t,ms]=(localStorage.getItem(ACT_KEY)||'').split('|');return !!t&&t!==TAB&&Date.now()-(+ms)<55000}catch(e){return false}
+}
+const stamp=()=>{lastStamp=Date.now();try{localStorage.setItem(ACT_KEY,TAB+'|'+lastStamp)}catch(e){}};
+const isIdle=()=>!(ownActive()||otherTabActive());
+function beat(){
+  if(!db||!uid)return;
+  const idle=isIdle();sentIdle=idle;
+  if(ownActive())stamp();
+  setDoc(doc(db,"presence",uid),{ts:serverTimestamp(),idle,off:false}).catch(()=>{});
+}
+const leave=()=>db&&uid?setDoc(doc(db,"presence",uid),{ts:serverTimestamp(),idle:false,off:true}).catch(()=>{}):Promise.resolve();
+function startBeat(){
+  stopBeat();lastActive=Date.now();beat();
+  hb=setInterval(beat,BEAT_MS);
+  idleChk=setInterval(()=>{if(uid&&isIdle()!==sentIdle)beat()},15000);   /* catches "went idle" without any event */
+}
+function stopBeat(){clearInterval(hb);clearInterval(idleChk);hb=idleChk=null}
+function activity(){
+  const n=Date.now();
+  if(n-lastActive<1000)return;
+  lastActive=n;
+  if(n-lastStamp>5000)stamp();
+  if(uid&&sentIdle)beat();   /* back from idle: say so right away */
+}
+['pointerdown','pointermove','keydown','touchstart','wheel'].forEach(e=>addEventListener(e,activity,{passive:true}));
+document.addEventListener('visibilitychange',()=>{if(!uid)return;if(!document.hidden)lastActive=Date.now();beat()});
+addEventListener('pageshow',()=>{if(uid){lastActive=Date.now();beat()}});
+addEventListener('pagehide',()=>{if(uid&&!otherTabActive())leave()});
+const ago=ms=>{const m=Math.round(Math.max(0,ms)/60000);return m<1?'just now':m<60?m+'m ago':m<1440?Math.round(m/60)+'h ago':Math.round(m/1440)+'d ago'};
+
+/* last.fm "now playing": each viewer asks Last.fm directly, only for names they can see, one request at a time */
+const FM_TTL=45000,FM_STALE=150000;
+const fmCache=new Map();let fmBusy=false,fmPause=0;
+async function fmLoad(user){
+  const k=user.toLowerCase(),old=fmCache.get(k);
+  const url='https://ws.audioscrobbler.com/2.0/?'+new URLSearchParams({method:'user.getrecenttracks',user,api_key:LASTFM_API_KEY,limit:'1',format:'json'});
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
+  try{
+    const j=await (await fetch(url,{signal:ctl.signal})).json();
+    if(j.error){
+      if([10,26,29].includes(j.error)){fmPause=Date.now()+300000;console.warn('last.fm:',j.message)}   /* bad key or rate limit */
+      fmCache.set(k,{at:Date.now(),track:null,failed:true});
+    }else{
+      const t=[].concat((j.recenttracks&&j.recenttracks.track)||[])[0];
+      fmCache.set(k,{at:Date.now(),track:t?{name:t.name||'',artist:(t.artist&&(t.artist['#text']||t.artist.name))||'',
+        url:String(t.url||'').startsWith('https://www.last.fm/')?t.url:'',now:!!(t['@attr']&&t['@attr'].nowplaying==='true')}:null});
+    }
+  }catch(e){fmCache.set(k,{...(old||{track:null,failed:true}),at:Date.now(),ok:old&&(old.ok||old.at)})}
+  finally{clearTimeout(timer)}
+}
+/* the cached entry for a member, or null if missing or too old to trust */
+function fmOf(id){
+  const e=userFm[id]&&fmCache.get(userFm[id].toLowerCase());
+  return e&&Date.now()-(e.ok||e.at)<FM_STALE?e:null;
+}
+const songLine=t=>t.name+(t.artist?' \u2014 '+t.artist:'');
+/* nothing live is shown for offline or invisible members, so music can't give their presence away */
+const playing=id=>{if(statusOf(id)==='offline')return null;const e=fmOf(id);return e&&e.track&&e.track.now?e.track:null};
+async function fmRefresh(){
+  if(!LASTFM_API_KEY||fmBusy||!uid||document.hidden||Date.now()<fmPause)return;
+  const ids=[];
+  if(profId)ids.push(profId);
+  if(matchMedia('(min-width:1000px)').matches||side.classList.contains('open'))ids.push(...Object.keys(userFm));
+  const names=[...new Set(ids.filter(id=>userFm[id]&&statusOf(id)!=='offline').map(id=>userFm[id]))]
+    .filter(n=>{const e=fmCache.get(n.toLowerCase());return !e||Date.now()-e.at>FM_TTL})
+    .sort((a,b)=>((fmCache.get(a.toLowerCase())||{}).at||0)-((fmCache.get(b.toLowerCase())||{}).at||0)).slice(0,20);
+  if(!names.length)return;
+  fmBusy=true;
+  try{
+    for(const n of names){
+      if(!uid||document.hidden||Date.now()<fmPause)break;
+      await fmLoad(n);queueSide();
+      await new Promise(r=>setTimeout(r,250));
+    }
+  }finally{fmBusy=false}
+}
+setInterval(fmRefresh,10000);
+document.addEventListener('visibilitychange',fmRefresh);
+function paintFm(id,st){
+  const u=userFm[id];$('fmBox').hidden=!u;if(!u)return;
+  const e=st!=='offline'?fmOf(id):null,t=e&&e.track,a=$('fmTrack'),who=$('fmUser'),home='https://www.last.fm/user/'+encodeURIComponent(u);
+  $('fmHead').textContent=t?(t.now?'now playing on last.fm':'last played on last.fm'):'last.fm';
+  a.hidden=!t;if(t){a.textContent=(t.now?'\u266a ':'')+songLine(t);a.href=t.url||home}
+  who.textContent=u+(e&&e.failed?' (couldn\u2019t load tracks)':' \u2197');who.href=home;
+}
 
 /* online sidebar: one section per rank, highest first, then offline. Rebuilt only when something visible changed. */
 const side=$('side'),sbody=$('sbody');let lastSig='',sideT=0;
@@ -795,7 +939,7 @@ function queueSide(){
   if(sideT)return;
   sideT=setTimeout(()=>{sideT=0;renderSide();if(prof.classList.contains('open'))paintProf()},300);
 }
-setInterval(()=>{if(uid&&!document.hidden){renderSide();if(prof.classList.contains('open'))paintProf()}},30000);
+setInterval(()=>{if(uid&&!document.hidden){renderSide();if(prof.classList.contains('open'))paintProf()}},10000);
 function mrow(id,dim){
   const b=document.createElement('button');b.type='button';b.className='mrow'+(dim?' off':'');
   const w=document.createElement('span');w.className='avw';
@@ -807,7 +951,8 @@ function mrow(id,dim){
   const r=ranks[rankOf(id)];
   n.style.color=(rankOf(id)!=="member"&&r&&r.color)||`hsl(${hue(id)} 75% 76%)`;
   tx.append(n);
-  const t=userStText[id];if(t){const e=document.createElement('span');e.className='st';e.textContent=t;tx.append(e)}
+  const song=playing(id),t=song?'\u266a '+songLine(song):userStText[id];
+  if(t){const e=document.createElement('span');e.className=song?'st np':'st';e.textContent=t;e.title=t;tx.append(e)}
   b.append(w,tx);b.onclick=()=>{side.classList.remove('open');openProf(id)};
   return b;
 }
@@ -822,7 +967,7 @@ function renderSide(){
   const nm=id=>userName[id]||"unknown",cmp=(a,b)=>nm(a).localeCompare(nm(b));
   const keys=Object.keys(on).sort((a,b)=>levelOf(b)-levelOf(a)||a.localeCompare(b));
   off.sort(cmp);const offShown=off.slice(0,40);
-  const sig=keys.map(k=>k+(ranks[k]?(ranks[k].label||'')+(ranks[k].color||''):'')+':'+on[k].sort(cmp).map(id=>id+statusOf(id)+nm(id)+(userStText[id]||'')+(userPhoto[id]||'').length).join(','))
+  const sig=keys.map(k=>k+(ranks[k]?(ranks[k].label||'')+(ranks[k].color||''):'')+':'+on[k].sort(cmp).map(id=>id+statusOf(id)+nm(id)+(userStText[id]||'')+(playing(id)?songLine(playing(id)):'')+(userPhoto[id]||'').length).join(','))
     .join('|')+'#'+offShown.map(id=>id+nm(id)+(userPhoto[id]||'').length).join(',')+off.length;
   $('scount').textContent=cnt;
   if(sig===lastSig)return;lastSig=sig;
@@ -837,7 +982,7 @@ function renderSide(){
   grp('offline','',offShown,true);
   sbody.textContent='';sbody.append(frag);
 }
-$('sbtn').onclick=()=>{renderSide();side.classList.toggle('open')};
+$('sbtn').onclick=()=>{renderSide();side.classList.toggle('open');fmRefresh()};
 $('sclose').onclick=()=>side.classList.remove('open');
 document.addEventListener('pointerdown',e=>{if(side.classList.contains('open')&&!side.contains(e.target)&&!$('sbtn').contains(e.target))side.classList.remove('open')});
 addEventListener('keydown',e=>{if(e.key==='Escape')side.classList.remove('open')});
@@ -854,6 +999,8 @@ $('rpX').onclick=clearReply;
 function jumpTo(id){
   const el=feed.querySelector('[data-id="'+id+'"]');
   if(!el)return showNote("that message isn't loaded anymore.");
+  const a=el.getBoundingClientRect(),f=feed.getBoundingClientRect();
+  if(gap()-(a.top+a.height/2-f.top-f.height/2)>40)pinned=false;   /* don't get pulled back down while reading the original */
   el.scrollIntoView({block:'center',behavior:'smooth'});
   el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1400);
 }
@@ -885,6 +1032,7 @@ $('composer').addEventListener('submit',async e=>{
   if(left>0){showNote("slow down: wait "+left+"s before sending again.");tickCd();return}
   const rep=replyTo,cd=cooldownFor();
   box.value='';stopTyping();clearReply();
+  pinned=true;follow();   /* sending always brings you back to the latest */
   if(cd>0){nextAt=Date.now()+cd*1000;tickCd()}
   grow();
   window.dispatchEvent(new CustomEvent('nebula-pulse',{detail:.8}));send.classList.add('go');setTimeout(()=>send.classList.remove('go'),380);
