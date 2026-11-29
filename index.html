@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>zahru chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600&display=swap">
 <style>
 :root{
   --bg:#000; --fg:#eceeff; --dim:#7b80a6; --acc:#8fa0ff; --acc2:#c79bff;
@@ -12,7 +15,7 @@
   --spring:cubic-bezier(.2,.9,.3,1.25); --ease:cubic-bezier(.22,.8,.26,1);
 }
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;background:#000;color:var(--fg);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow:hidden}
+html,body{height:100%;background:#000;color:var(--fg);font:15.5px/1.5 "Outfit","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow:hidden}
 #sky{position:fixed;inset:0;width:100%;height:100%;z-index:0}
 .app{position:relative;z-index:1;height:100%;max-width:760px;margin:0 auto;display:flex;flex-direction:column;
   padding:calc(env(safe-area-inset-top,0px) + 8px) 12px calc(env(safe-area-inset-bottom,0px) + 12px)}
@@ -237,6 +240,11 @@ header h1{background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-
 #fmTrack{text-transform:none}
 #fmBox #fmUser{color:var(--dim);font-size:12.5px}
 .mrow .st.np{color:var(--acc)}
+/* ---- reply notifications ---- */
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 76px);transform:translateX(-50%);z-index:3;width:min(360px,92vw);text-align:left;padding:10px 14px;border-radius:14px;background:#11121f;border:1px solid var(--acc);color:var(--fg);font-weight:400;font-size:13px}
+#toast b{display:block;color:var(--acc)}
+#toast span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:none}
+#notifBtn{align-self:center}
 /* ---- low-end mode: set automatically by the starfield when the device is slow ---- */
 .lowfx #feed{mask-image:none}
 .lowfx #sky,.lowfx .logo,.lowfx .empty,.lowfx .live .dot{animation:none}
@@ -292,6 +300,7 @@ header h1{background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-
       <label for="fmIn">last.fm username</label>
       <input id="fmIn" maxlength="15" placeholder="leave empty to hide" autocomplete="off" autocapitalize="none" spellcheck="false">
       <button id="saveProf" type="button">save profile</button>
+      <button id="notifBtn" type="button" class="ghost" aria-pressed="false">reply notifications: off</button>
     </div>
     <p id="profErr"></p>
     <button id="out" type="button" hidden>sign out</button>
@@ -317,6 +326,7 @@ header h1{background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-
   </form>
 </div>
 <div id="note"></div>
+<button id="toast" type="button" aria-live="polite" hidden><b id="toastWho"></b><span id="toastTxt"></span></button>
 
 <script>
 /* ---------- Starfield (pure black, 3 parallax layers). Lightens itself automatically on slow devices. ---------- */
@@ -450,7 +460,7 @@ if(firebaseConfig.apiKey==="YOUR_API_KEY") showNote("Add your Firebase config at
 window.__nebulaReady=true;
 const SUFFIX="@nebula.chat"; // usernames become internal emails, so Firebase handles hashing and sessions
 const EMPTY='<div class="empty" id="empty">quiet out here.<br>say something first.</div>';
-let uid=null,name="",db,auth,unsub=null,ready=false,creating=false;
+let newest=0,uid=null,name="",db,auth,unsub=null,ready=false,creating=false;
 
 try{
   const app=initializeApp(firebaseConfig);
@@ -555,6 +565,14 @@ function listen(){
   const q=query(collection(db,"rooms",ROOM,"messages"),orderBy("ts"),limitToLast(100));
   subs.push(onSnapshot(q,snap=>{
     const first=!ready;ready=true;const all=snap.docChanges(),n=all.length,from=Math.max(0,n-8);
+    /* only messages newer than what was there on load can notify: deleting one makes an older one reappear as "added" */
+    const since=newest;
+    all.forEach(ch=>{
+      if(ch.type!=="added")return;
+      const d=ch.doc.data({serverTimestamps:"estimate"}),t=d.ts&&d.ts.toMillis?d.ts.toMillis():0;
+      if(t>newest)newest=t;
+      if(!first&&t>since&&d.uid!==uid&&d.replyTo&&d.replyTo.uid===uid)setTimeout(()=>onReply(ch.doc.id,d),0);
+    });
     all.forEach((ch,k)=>{
       if(ch.type==="added")add(ch.doc.id,ch.doc.data({serverTimestamps:"estimate"}),first&&k>=from?(k-from)*55:0,!first,first&&k<from);
       else if(ch.type==="removed"){
@@ -566,12 +584,13 @@ function listen(){
   },e=>{console.error(e);setLive(false,"offline");showNote("Can't read messages. Check your Firestore rules.")}));
   unsub=()=>subs.forEach(f=>f());
 }
-function stop(){if(unsub)unsub();unsub=null;ready=false;ranks={};userRank={};userName={};userPhoto={};userBio={};userStatus={};userStText={};userJoined={};pres={};typers={};nextAt=0;stopBeat();renderTyping();closePanel();closeProf();clearReply();side.classList.remove('open');sbody.textContent='';lastSig='';$('mem').hidden=true;feed.innerHTML=EMPTY;pinned=true;lastTop=0;userFm={}}
+function stop(){if(unsub)unsub();unsub=null;ready=false;ranks={};userRank={};userName={};userPhoto={};userBio={};userStatus={};userStText={};userJoined={};pres={};typers={};nextAt=0;stopBeat();renderTyping();closePanel();closeProf();clearReply();side.classList.remove('open');sbody.textContent='';lastSig='';$('mem').hidden=true;feed.innerHTML=EMPTY;pinned=true;lastTop=0;userFm={};newest=0;clearAlerts()}
 
 const hue=s=>{let h=0;for(const ch of s)h=(h*31+ch.charCodeAt(0))%360;return h};
 let userFm={},ranks={},userRank={},userName={},userPhoto={},typers={},userBio={},userStatus={},userStText={},userJoined={},pres={};
 const rankOf=id=>userRank[id]||"member";
-const canDel=()=>!!(uid&&ranks[rankOf(uid)]&&ranks[rankOf(uid)].canDelete);
+const flag=(r,k)=>!!r&&String(r[k]).toLowerCase()==='true';   /* same test as the database rules */
+const canDel=()=>!!uid&&flag(ranks[rankOf(uid)],'canDelete');
 const PHOTO_OK=/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+\/=]+$/;
 const photoOf=id=>{const p=userPhoto[id];return p&&PHOTO_OK.test(p)?p:""};
 function paintAv(el,id,label){
@@ -602,7 +621,7 @@ function decorate(m){
   del.hidden=!canDel();
 }
 const levelOf=id=>(ranks[id]&&Number(ranks[id].level))||0;
-const canManage=()=>!!(uid&&ranks[rankOf(uid)]&&ranks[rankOf(uid)].canManage);
+const canManage=()=>!!uid&&flag(ranks[rankOf(uid)],'canManage');
 function refreshAll(){
   feed.querySelectorAll('.msg').forEach(decorate);
   follow();   /* rank badges that load late can make messages taller */
@@ -712,7 +731,7 @@ function renderMembers(){
       sel.value=key;
       sel.onchange=()=>{
         const v=sel.value;sel.blur();
-        updateDoc(doc(db,"users",id),{rank:v}).catch(e=>{console.error(e);showNote("Couldn't change that rank. Check your rules.");renderMembers()});
+        updateDoc(doc(db,"users",id),{rank:v}).catch(e=>{console.error(e);showNote("Couldn't change that rank ("+(e.code||e.message)+"). Check your rules.");renderMembers()});
       };
       row.append(sel);
     }else{
@@ -752,7 +771,7 @@ function openProf(id){
   if(!id)return;
   profId=id;
   if(id===uid){
-    $('stSel').value=userStatus[uid]||'online';$('stTxt').value=userStText[uid]||'';$('fmIn').value=userFm[uid]||'';$('bioIn').value=userBio[uid]||'';
+    $('stSel').value=userStatus[uid]||'online';$('stTxt').value=userStText[uid]||'';paintNotif();$('fmIn').value=userFm[uid]||'';$('bioIn').value=userBio[uid]||'';
     $('bioCt').textContent=$('bioIn').value.length+'/160';
   }
   paintProf();prof.classList.add('open');prof.setAttribute('aria-hidden','false');
@@ -1004,6 +1023,66 @@ function jumpTo(id){
   el.scrollIntoView({block:'center',behavior:'smooth'});
   el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1400);
 }
+
+/* reply notifications. These work while the chat is open in a tab, including a background one.
+   Alerts with the page fully closed would need a push server. */
+let unread=0;const baseTitle=document.title,shown=new Set(),live=new Set();
+const notifKey=()=>'zchat_notif_'+uid;
+const supported=()=>'Notification' in window&&window.isSecureContext;
+function wantsNotif(){try{return supported()&&Notification.permission==='granted'&&localStorage.getItem(notifKey())==='1'}catch(e){return false}}
+function paintNotif(){
+  const on=wantsNotif(),b=$('notifBtn');
+  b.textContent='reply notifications: '+(on?'on':'off');b.setAttribute('aria-pressed',String(on));
+}
+$('notifBtn').onclick=async()=>{
+  profErr('');
+  if(/Android/i.test(navigator.userAgent))return profErr("system alerts don't work on android in this version. in-chat popups still do.");
+  if(!supported())return profErr("this browser can't show notifications here.");
+  try{
+    if(wantsNotif())localStorage.setItem(notifKey(),'0');
+    else{
+      const perm=await Notification.requestPermission();
+      if(perm!=='granted')profErr("notifications weren't allowed. check your browser's site settings.");
+      else localStorage.setItem(notifKey(),'1');
+    }
+  }catch(e){console.error(e);profErr("couldn't change that setting.")}
+  paintNotif();
+};
+function openReply(id){
+  $('toast').hidden=true;closeProf();closePanel();side.classList.remove('open');jumpTo(id);
+}
+function toast(id,who,text){
+  $('toastWho').textContent=who+' replied to you';$('toastTxt').textContent=text;
+  const el=$('toast');el.hidden=false;el.onclick=()=>openReply(id);
+  clearTimeout(toast.t);toast.t=setTimeout(()=>{el.hidden=true},6000);
+}
+async function systemNotify(id,who,text){
+  const title=who+' replied to you',opt={body:text,tag:'reply-'+id};
+  try{
+    const n=new Notification(title,opt);live.add(n);
+    n.onclick=()=>{window.focus();openReply(id);n.close()};n.onclose=()=>live.delete(n);
+  }catch(e){console.error(e)}
+}
+function onReply(id,d){
+  if(!uid||shown.has(id))return;shown.add(id);
+  const who=String(d.name||'someone'),text=String(d.text||'').slice(0,140);
+  const away=document.hidden||!document.hasFocus();
+  if(away){
+    document.title='('+(++unread)+') '+baseTitle;
+    toast(id,who,text);clearTimeout(toast.t);   /* leave it up until they're back */
+    if(wantsNotif()&&userStatus[uid]!=='dnd')systemNotify(id,who,text);
+  }else if(!pinned)toast(id,who,text);   /* at the bottom they can already see it */
+}
+function seen(){
+  if(document.hidden)return;
+  unread=0;document.title=baseTitle;
+  if(!$('toast').hidden){clearTimeout(toast.t);toast.t=setTimeout(()=>{$('toast').hidden=true},6000)}
+}
+function clearAlerts(){
+  unread=0;shown.clear();document.title=baseTitle;$('toast').hidden=true;
+  live.forEach(n=>n.close());live.clear();
+}
+addEventListener('focus',seen);document.addEventListener('visibilitychange',seen);
 
 /* composer */
 /* slow mode: seconds between messages, by rank. A numeric "cooldown" on a rank doc in Firestore overrides these. */
