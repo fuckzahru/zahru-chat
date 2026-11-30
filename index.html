@@ -245,6 +245,14 @@ header h1{background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-
 #toast b{display:block;color:var(--acc)}
 #toast span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:none}
 #notifBtn{align-self:center}
+/* ---- ban and mute ---- */
+#banned{position:fixed;inset:0;z-index:7;display:grid;place-content:center;justify-items:center;gap:12px;padding:24px;text-align:center;background:#000}
+#banned p{color:var(--dim)}
+#modBox{width:100%;display:flex;flex-direction:column;gap:8px;text-align:left}
+#modBox .acts{flex-wrap:wrap;align-items:center;justify-content:center}
+#muteLen{background:#000;color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px;font:inherit}
+#modBox button{background:var(--glass);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:8px 14px}
+#modBox #banBtn{color:#ff9aa8;border-color:#5a2a35}
 /* ---- low-end mode: set automatically by the starfield when the device is slow ---- */
 .lowfx #feed{mask-image:none}
 .lowfx #sky,.lowfx .logo,.lowfx .empty,.lowfx .live .dot{animation:none}
@@ -302,6 +310,10 @@ header h1{background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-
       <button id="saveProf" type="button">save profile</button>
       <button id="notifBtn" type="button" class="ghost" aria-pressed="false">reply notifications: off</button>
     </div>
+    <div id="modBox" class="pbox" hidden>
+      <h5>owner tools</h5><p id="modState"></p>
+      <div class="acts"><select id="muteLen" aria-label="mute length"><option value="10">10 minutes</option><option value="60">1 hour</option><option value="1440">1 day</option><option value="0">until unmuted</option></select><button id="muteBtn" type="button">mute</button><button id="banBtn" type="button">ban</button></div>
+    </div>
     <p id="profErr"></p>
     <button id="out" type="button" hidden>sign out</button>
   </div>
@@ -326,6 +338,7 @@ header h1{background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-
   </form>
 </div>
 <div id="note"></div>
+<div id="banned" role="alertdialog" aria-labelledby="banTitle" hidden><h2 id="banTitle">you're banned</h2><p>an owner has banned this account from the chat.</p><button id="banOut" type="button" class="ghost">sign out</button></div>
 <button id="toast" type="button" aria-live="polite" hidden><b id="toastWho"></b><span id="toastTxt"></span></button>
 
 <script>
@@ -431,7 +444,7 @@ header h1{background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,updateProfile,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,collection,addDoc,query,orderBy,limitToLast,onSnapshot,serverTimestamp,doc,getDoc,setDoc,updateDoc,deleteDoc,deleteField} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,collection,addDoc,query,orderBy,limitToLast,onSnapshot,serverTimestamp,doc,getDoc,setDoc,updateDoc,deleteDoc,deleteField,Timestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* ====== Firebase web config ====== */
 const firebaseConfig = {
@@ -467,14 +480,13 @@ try{
   auth=getAuth(app);db=getFirestore(app);
   onAuthStateChanged(auth,u=>{
     if(u){if(!creating)enter(u)}
-    else{uid=null;name="";stop();$('sbtn').hidden=true;gate.classList.remove('off');setLive(false,"signed out")}
+    else{unwatchMine();uid=null;name="";stop();$('sbtn').hidden=true;gate.classList.remove('off');setLive(false,"signed out")}
   });
 }catch(e){console.error(e);setLive(false,"offline")}
 
 function enter(u){
   uid=u.uid;name=u.displayName||u.email.split("@")[0];
-  $('sbtn').hidden=false;gate.classList.add('off');setLive(true,"online");listen();startBeat();
-  if(u.displayName)ensureProfile(u,u.displayName).catch(console.error);
+  $('sbtn').hidden=false;gate.classList.add('off');watchMine(u);
 }
 
 /* auth form */
@@ -523,6 +535,40 @@ $('out').addEventListener('click',()=>{
   stopTyping();stopBeat();closeProf();
   leave().then(()=>signOut(auth));
 });
+
+/* ban + mute: moderation/{uid} = {banned, muted, mutedUntil, by, at}. The database rules enforce it; this is the screen side. */
+let myMod={},mods={},mineUnsub=null,modsUnsub=null,wasMuted=false;
+const isOwner=id=>!!id&&rankOf(id).toLowerCase()==='owner';
+const mutedNow=m=>!!(m&&m.muted===true&&(!m.mutedUntil||m.mutedUntil.toMillis()>nowS()));
+function watchMine(u){
+  unwatchMine();
+  let started=false,wasBanned=false;
+  const begin=()=>{
+    started=true;setLive(true,"online");listen();startBeat();
+    if(u.displayName)ensureProfile(u,u.displayName).catch(console.error);
+  };
+  mineUnsub=onSnapshot(doc(db,"moderation",u.uid),sn=>{
+    myMod=sn.data()||{};
+    const ban=myMod.banned===true;
+    $('banned').hidden=!ban;
+    if(ban){stopTyping();stop();started=false;setLive(false,"banned")}
+    else if(!started||wasBanned)begin();
+    wasBanned=ban;applyMute();
+  },e=>{console.error(e);if(!started)begin()});   /* older rules without this collection: carry on */
+}
+function unwatchMine(){if(mineUnsub)mineUnsub();mineUnsub=null;myMod={};$('banned').hidden=true;applyMute()}
+/* owners also watch everyone's status; starts and stops as their rank changes */
+function watchMods(){
+  if(isOwner(uid)&&!modsUnsub){
+    modsUnsub=onSnapshot(collection(db,"moderation"),sn=>{
+      mods={};sn.forEach(d=>mods[d.id]=d.data());
+      if(prof.classList.contains('open'))paintProf();
+      if(panel.classList.contains('open'))renderMembers();
+    },e=>{console.error(e);showNote("couldn't load bans and mutes. publish the new rules.")});
+  }else if(!isOwner(uid)&&modsUnsub)stopMods();
+}
+function stopMods(){if(modsUnsub)modsUnsub();modsUnsub=null;mods={}}
+const modLabel=id=>{const m=mods[id];return !m?'':m.banned?'banned':mutedNow(m)?'muted':''};
 
 /* profiles + realtime listeners */
 async function ensureProfile(user,nm){
@@ -584,7 +630,7 @@ function listen(){
   },e=>{console.error(e);setLive(false,"offline");showNote("Can't read messages. Check your Firestore rules.")}));
   unsub=()=>subs.forEach(f=>f());
 }
-function stop(){if(unsub)unsub();unsub=null;ready=false;ranks={};userRank={};userName={};userPhoto={};userBio={};userStatus={};userStText={};userJoined={};pres={};typers={};nextAt=0;stopBeat();renderTyping();closePanel();closeProf();clearReply();side.classList.remove('open');sbody.textContent='';lastSig='';$('mem').hidden=true;feed.innerHTML=EMPTY;pinned=true;lastTop=0;userFm={};newest=0;clearAlerts()}
+function stop(){if(unsub)unsub();unsub=null;ready=false;ranks={};userRank={};userName={};userPhoto={};userBio={};userStatus={};userStText={};userJoined={};pres={};typers={};nextAt=0;stopBeat();renderTyping();closePanel();closeProf();clearReply();side.classList.remove('open');sbody.textContent='';lastSig='';$('mem').hidden=true;feed.innerHTML=EMPTY;pinned=true;lastTop=0;userFm={};newest=0;clearAlerts();stopMods()}
 
 const hue=s=>{let h=0;for(const ch of s)h=(h*31+ch.charCodeAt(0))%360;return h};
 let userFm={},ranks={},userRank={},userName={},userPhoto={},typers={},userBio={},userStatus={},userStText={},userJoined={},pres={};
@@ -626,6 +672,7 @@ function refreshAll(){
   feed.querySelectorAll('.msg').forEach(decorate);
   follow();   /* rank badges that load late can make messages taller */
   $('mem').hidden=!canManage();
+  watchMods();
   paintMine();queueSide();
   if(!canManage())closePanel();else if(panel.classList.contains('open'))renderMembers();
 }
@@ -721,7 +768,7 @@ function renderMembers(){
     const key=rankOf(id),r=ranks[key];
     const row=document.createElement('div');row.className='row';
     if(plist.classList.contains('fresh'))row.style.animationDelay=Math.min(i*40,480)+'ms';
-    const nm=document.createElement('span');nm.className='pn';nm.textContent=userName[id]||"unknown";
+    const nm=document.createElement('span');nm.className='pn';nm.textContent=(userName[id]||"unknown")+(isOwner(uid)&&modLabel(id)?' ('+modLabel(id)+')':'');
     const av=document.createElement('div');av.className='av';av.style.cursor='pointer';av.onclick=()=>openProf(id);paintAv(av,id,userName[id]);
     const left=document.createElement('div');left.className='pl';left.append(av,nm);row.append(left);
     if(levelOf(key)<mine){
@@ -796,9 +843,40 @@ function paintProf(){
   const j=userJoined[id];
   $('joinBox').hidden=!j;if(j)$('profJoined').textContent=new Date(j).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'});
   paintFm(id,st);
+  paintMod(id);
   $('editBox').hidden=!mine;$('out').hidden=!mine;
   $('rmBtn').hidden=!photoOf(id);
 }
+function paintMod(id){
+  const show=isOwner(uid)&&id!==uid&&!isOwner(id);
+  $('modBox').hidden=!show;if(!show)return;
+  const m=mods[id]||{},mu=mutedNow(m);
+  $('modState').textContent=m.banned?'banned':mu?(m.mutedUntil?'muted until '+new Date(m.mutedUntil.toMillis()).toLocaleString():'muted until unmuted'):'not banned or muted';
+  $('muteBtn').textContent=mu?'unmute':'mute';$('muteLen').hidden=mu;
+  $('banBtn').textContent=m.banned?'unban':'ban';
+}
+async function saveMod(id,change){
+  const old=mods[id]||{};
+  profErr('saving...');
+  try{
+    await setDoc(doc(db,"moderation",id),{banned:old.banned===true,muted:mutedNow(old),mutedUntil:mutedNow(old)?old.mutedUntil||null:null,...change,by:uid,at:serverTimestamp()});
+    if(profId===id)profErr('');
+  }catch(e){console.error(e);if(profId===id)profErr("couldn't do that ("+(e.code||e.message)+"). check your rules.")}
+}
+$('muteBtn').onclick=()=>{
+  const id=profId;if(!id||!isOwner(uid))return;
+  if(mutedNow(mods[id]))return saveMod(id,{muted:false,mutedUntil:null});
+  const min=+$('muteLen').value;
+  saveMod(id,{muted:true,mutedUntil:min?Timestamp.fromMillis(nowS()+min*60000):null});
+};
+$('banBtn').onclick=()=>{
+  const id=profId;if(!id||!isOwner(uid))return;
+  const ban=!(mods[id]&&mods[id].banned);
+  if(ban&&!confirm('ban '+(userName[id]||'this member')+'?'))return;
+  saveMod(id,{banned:ban});
+};
+$('banOut').onclick=()=>$('out').click();
+
 $('me').onclick=()=>openProf(uid);
 $('profClose').onclick=closeProf;
 prof.addEventListener('click',e=>{if(e.target===prof)closeProf()});
@@ -1099,14 +1177,24 @@ function tickCd(){
   const left=Math.ceil((nextAt-Date.now())/1000);
   if(left>0){box.placeholder='wait '+left+'s...';cdT=setTimeout(tickCd,250)}
   else{box.placeholder=PH;grow()}
+  if(mutedNow(myMod))box.placeholder=MUTED;
 }
-const grow=()=>{box.style.height='auto';box.style.height=Math.min(box.scrollHeight,140)+'px';send.disabled=!box.value.trim()||Date.now()<nextAt};
+const MUTED="you're muted";
+function applyMute(){
+  const m=mutedNow(myMod);
+  if(m===wasMuted)return;wasMuted=m;
+  box.disabled=m;
+  if(m){stopTyping();clearReply();box.placeholder=MUTED;send.disabled=true}else tickCd();
+}
+setInterval(()=>{if(uid)applyMute()},1000);   /* lifts timed mutes when they run out */
+const grow=()=>{box.style.height='auto';box.style.height=Math.min(box.scrollHeight,140)+'px';send.disabled=!box.value.trim()||Date.now()<nextAt||mutedNow(myMod)};
 box.addEventListener('input',grow);
 box.addEventListener('input',()=>{if(box.value.trim())bumpTyping();else stopTyping()});
 box.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('composer').requestSubmit()}else if(e.key==='Escape')clearReply()});
 $('composer').addEventListener('submit',async e=>{
   e.preventDefault();
   const text=box.value.trim();if(!text||!db||!uid)return;
+  if(mutedNow(myMod))return showNote("you're muted.");
   const left=Math.ceil((nextAt-Date.now())/1000);
   if(left>0){showNote("slow down: wait "+left+"s before sending again.");tickCd();return}
   const rep=replyTo,cd=cooldownFor();
