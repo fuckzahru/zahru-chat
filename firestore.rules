@@ -1,0 +1,210 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+
+    // bans and mutes live in moderation/<user id>
+    function modPath() { return /databases/$(database)/documents/moderation/$(request.auth.uid); }
+    function banned() { return exists(modPath()) && get(modPath()).data.get('banned', false) == true; }
+    function muted() {
+      return exists(modPath()) && get(modPath()).data.get('muted', false) == true
+        && (get(modPath()).data.get('mutedUntil', null) == null
+            || get(modPath()).data.mutedUntil > request.time);
+    }
+    function active() { return signedIn() && !banned(); }
+    function isMe(id) { return active() && request.auth.uid == id; }
+    // usernames sign in as <lowercase name>@nebula.chat, so nobody can post under another name
+    function myName(n) { return n is string && n.lower() + '@nebula.chat' == request.auth.token.email; }
+
+    function myRank() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('rank', 'member');
+    }
+    function rankExists(r) { return exists(/databases/$(database)/documents/ranks/$(r)); }
+    function rankData(r) { return get(/databases/$(database)/documents/ranks/$(r)).data; }
+    // int() and string() also accept values typed as text in the console, like "100" or "true"
+    function level(r) { return rankExists(r) ? int(rankData(r).get('level', 0)) : 0; }
+    function canI(flag) { return rankExists(myRank()) && string(rankData(myRank()).get(flag, false)).lower() == 'true'; }
+
+    // owners (rank id "owner") ban and mute. They can't act on themselves or other owners.
+    function isOwner() { return active() && myRank().lower() == 'owner'; }
+    function targetIsOwner(id) {
+      return exists(/databases/$(database)/documents/users/$(id))
+        && get(/databases/$(database)/documents/users/$(id)).data.get('rank', 'member').lower() == 'owner';
+    }
+    // true when moderation/<id> says this account is banned (owners delete a banned account's profile and presence)
+    function isBanned(id) {
+      return exists(/databases/$(database)/documents/moderation/$(id))
+        && get(/databases/$(database)/documents/moderation/$(id)).data.get('banned', false) == true;
+    }
+    match /moderation/{userId} {
+      // everyone may check their own status, even while banned
+      allow get: if (signedIn() && request.auth.uid == userId) || isOwner();
+      allow list: if isOwner();
+      allow create, update: if isOwner() && request.auth.uid != userId && !targetIsOwner(userId)
+        && request.resource.data.keys().hasOnly(['banned', 'muted', 'mutedUntil', 'by', 'at', 'name'])
+        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 40))
+        && request.resource.data.banned is bool
+        && request.resource.data.muted is bool
+        && (request.resource.data.mutedUntil == null || request.resource.data.mutedUntil is timestamp)
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.at == request.time;
+    }
+
+    // ranks are edited only in the Firebase console
+    match /ranks/{rank} {
+      allow read: if active();
+      allow write: if false;
+    }
+
+    match /users/{userId} {
+      allow read: if active();
+
+      allow create: if isMe(userId)
+        && request.resource.data.keys().hasOnly(['name', 'rank', 'createdAt'])
+        && request.resource.data.rank == 'member'
+        && myName(request.resource.data.name)
+        && request.resource.data.createdAt == request.time;
+
+      // owners delete the profile of an account that is already banned (never themselves or another owner)
+      allow delete: if isOwner() && request.auth.uid != userId && !targetIsOwner(userId) && isBanned(userId);
+
+      // your own profile: never your rank
+      allow update: if isMe(userId) && validProfileEdit();
+
+      // rank managers: only the rank field, only for people and ranks below their own
+      allow update: if active() && request.auth.uid != userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rank'])
+        && canI('canManage')
+        && level(resource.data.get('rank', 'member')) < level(myRank())
+        && (request.resource.data.rank == 'member' || rankExists(request.resource.data.rank))
+        && level(request.resource.data.rank) < level(myRank());
+    }
+
+    function validProfileEdit() {
+      let d = request.resource.data;
+      let changed = d.diff(resource.data).affectedKeys();
+      return changed.hasOnly(['name', 'bio', 'statusText', 'status', 'photo', 'lastfm'])
+        && (!changed.hasAny(['name']) || myName(d.name))
+        && (!changed.hasAny(['bio']) || (d.bio is string && d.bio.size() <= 160))
+        && (!changed.hasAny(['statusText']) || (d.statusText is string && d.statusText.size() <= 40))
+        && (!changed.hasAny(['status']) || d.status in ['online', 'idle', 'dnd', 'invisible'])
+        && (!changed.hasAny(['photo']) || !('photo' in d)
+            || (d.photo is string && d.photo.size() <= 24000
+                && d.photo.matches('data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+')))
+        && (!changed.hasAny(['lastfm']) || !('lastfm' in d)
+            || (d.lastfm is string && d.lastfm.matches('[A-Za-z0-9_-]{2,15}')));
+    }
+
+    match /presence/{userId} {
+      allow read: if active();
+      allow create, update: if isMe(userId)
+        && request.resource.data.keys().hasOnly(['ts', 'idle', 'off'])
+        && request.resource.data.ts == request.time
+        && request.resource.data.idle is bool
+        && request.resource.data.off is bool;
+      allow delete: if isOwner() && request.auth.uid != userId && isBanned(userId);
+    }
+
+    match /rooms/{room}/messages/{messageId} {
+      allow read: if active();
+      allow create: if active() && !muted() && validMsg();
+      allow delete: if active() && canI('canDelete');
+    }
+
+    // the checks every chat message must pass, in channels and in direct messages
+    function validMsg() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['text', 'name', 'uid', 'ts', 'replyTo', 'image'])
+        && d.uid == request.auth.uid
+        && myName(d.name)
+        && d.text is string
+        && d.text.size() <= 500
+        // a message needs text, an image, or both
+        && (d.text.size() > 0 || 'image' in d)
+        && d.ts == request.time
+        && (!('image' in d) || validImage(d.image))
+        && (!('replyTo' in d) || validReply(d.replyTo));
+    }
+
+    // chat images are resized in the page and stored as a jpeg data URL (keep in step with IMG_MAX in index.html)
+    function validImage(i) {
+      return i is string && i.size() <= 230000
+        && i.matches('data:image/jpeg;base64,.*');
+    }
+
+    function validReply(r) {
+      return r is map
+        && r.keys().hasOnly(['id', 'name', 'uid', 'text'])
+        && r.id is string && r.id.size() <= 128
+        && r.name is string && r.name.size() <= 40
+        && r.uid is string && r.uid.size() <= 128
+        && r.text is string && r.text.size() <= 180;
+    }
+
+    // ---- voice channels (WebRTC) ----
+    // members/{uid}: who is in a voice channel (heartbeat every 20s, page treats entries older than 75s as gone)
+    match /voice/{ch}/members/{userId} {
+      allow read: if active();
+      allow create, update: if isMe(userId) && !muted()
+        && request.resource.data.keys().hasOnly(['name', 'ts', 'mic'])
+        && myName(request.resource.data.name)
+        && request.resource.data.ts == request.time
+        && request.resource.data.mic is bool;
+      allow delete: if isMe(userId);
+    }
+    // signals/{id}: short-lived offers, answers and ICE candidates between two people. Only the recipient can read them.
+    match /voice/{ch}/signals/{sigId} {
+      allow read: if active() && resource.data.to == request.auth.uid;
+      allow create: if active() && !muted()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'type', 'data', 'ts'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string && request.resource.data.to.size() <= 128
+        && request.resource.data.type in ['offer', 'answer', 'ice']
+        && request.resource.data.data is string && request.resource.data.data.size() <= 20000
+        && request.resource.data.ts == request.time;
+      allow delete: if active() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+    }
+
+    match /rooms/{room}/typing/{userId} {
+      allow read: if active();
+      allow create, update: if isMe(userId) && !muted()
+        && request.resource.data.keys().hasOnly(['name', 'ts'])
+        && myName(request.resource.data.name)
+        && request.resource.data.ts == request.time;
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+
+    // ---- direct messages ----
+    // A conversation id is the two user ids, sorted and joined with "_". dms/{pair} says who is in it and who spoke last
+    // (for the unread dot). The messages and typing markers live under it. Only the two people in it can read or write
+    // anything here. Owners and admins get no extra access.
+    function inDm(pair) {
+      let p = pair.split('_');
+      return active() && p.size() == 2 && p[0] != p[1] && request.auth.uid in p;
+    }
+    match /dms/{pair} {
+      allow get: if inDm(pair);
+      allow list: if active() && request.auth.uid in resource.data.members;
+      allow create, update: if inDm(pair) && !muted()
+        && request.resource.data.keys().hasOnly(['members', 'lastTs', 'lastFrom'])
+        && request.resource.data.members == pair.split('_')
+        && request.resource.data.lastFrom == request.auth.uid
+        && request.resource.data.lastTs == request.time;
+    }
+    match /dms/{pair}/messages/{messageId} {
+      allow read: if inDm(pair);
+      allow create: if inDm(pair) && !muted() && validMsg();
+      // you can delete your own dm messages, nobody else's
+      allow delete: if inDm(pair) && resource.data.uid == request.auth.uid;
+    }
+    match /dms/{pair}/typing/{userId} {
+      allow read: if inDm(pair);
+      allow create, update: if inDm(pair) && isMe(userId) && !muted()
+        && request.resource.data.keys().hasOnly(['name', 'ts'])
+        && myName(request.resource.data.name)
+        && request.resource.data.ts == request.time;
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+  }
+}
