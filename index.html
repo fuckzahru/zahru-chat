@@ -147,6 +147,10 @@ header h1{background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-
 .msg.me .body{align-items:flex-end}
 .msg.cont{margin-top:-4px}
 .msg.cont .who{display:none}
+.rr{font-size:11px;color:var(--dim);margin:3px 12px 0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;animation:rrin .3s var(--ease)}
+.rr[hidden]{display:none}
+.msg.hasrr .av{margin-bottom:22px}
+@keyframes rrin{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
 .msg.stack .av{visibility:hidden}
 #typing{display:flex;align-items:center;gap:8px;height:24px;opacity:0;overflow:hidden;padding:0 16px;color:var(--dim);font-size:12.5px;transition:opacity .25s}
 #typing.on{opacity:1}
@@ -361,6 +365,21 @@ header h1{background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-
 .dmhint{padding:4px 10px 6px;font-size:12.5px;color:var(--dim);text-transform:none}
 #dmBtn{padding:10px 18px;border-radius:12px;background:linear-gradient(135deg,var(--acc),var(--acc2));transition:transform .25s var(--spring)}
 #dmBtn:active{transform:scale(.94)}
+#callBtn{background:none;color:var(--dim);padding:4px 6px;border-radius:8px;line-height:1;transition:color .25s,transform .3s var(--spring)}
+#callBtn:hover{color:#6dffb0;transform:scale(1.12)}
+#callBtn .ico{width:19px;height:19px}
+#callBox{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 92px);transform:translateX(-50%);z-index:15;display:flex;align-items:center;gap:12px;width:min(420px,94vw);padding:10px 12px;border-radius:18px;background:rgba(10,10,18,.94);border:1px solid var(--acc);box-shadow:0 0 28px rgba(143,160,255,.25);animation:rrin .3s var(--ease)}
+#callBox[hidden]{display:none}
+#callBox .av{width:40px;height:40px;flex:none;font-size:17px}
+#callBox .cinfo{flex:1;min-width:0;display:flex;flex-direction:column}
+#callBox .cinfo b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#callBox .cinfo small{color:var(--dim);font-size:12px}
+#callBox .cbtns{display:flex;gap:6px;flex:none}
+#callBox .cbtns button{padding:8px 12px;border-radius:12px;background:var(--glass);border:1px solid var(--line);color:var(--fg);font-size:13px;font-weight:400}
+#callBox .cbtns button:hover{background:rgba(143,160,255,.18)}
+#callBox .cbtns button.bad{background:rgba(255,122,140,.2);border-color:rgba(255,122,140,.5)}
+#callBox .cbtns .ok{background:rgba(109,255,176,.18);border-color:rgba(109,255,176,.55)}
+#callBox .cbtns .end{background:rgba(255,122,140,.22);border-color:rgba(255,122,140,.55)}
 </style>
 </head>
 <body>
@@ -369,7 +388,7 @@ header h1{background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-
 <div class="app">
   <header>
     <div class="brand"><button id="chbtn" type="button" aria-label="show channels"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fa0ff"/><stop offset="1" stop-color="#c79bff"/></linearGradient></defs><path d="M16 1c1.2 8.6 6.4 13.8 15 15-8.6 1.2-13.8 6.4-15 15-1.2-8.6-6.4-13.8-15-15C9.6 14.8 14.8 9.6 16 1z" fill="url(#lg)"/></svg><h1>zahru chat</h1><span id="chName"></span></div>
-    <span id="status"><i class="dot"></i><b id="statusTxt" style="font-weight:400">connecting</b><button id="annBtn" type="button" aria-label="announcements" title="announcements"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg></button><button id="sbtn" type="button" hidden aria-label="show who is online">online <b id="scount">0</b></button><button id="mem" type="button" hidden>members</button><button id="me" type="button" class="av" aria-label="your profile"></button></span>
+    <span id="status"><i class="dot"></i><b id="statusTxt" style="font-weight:400">connecting</b><button id="callBtn" type="button" aria-label="call" title="call" hidden></button><button id="annBtn" type="button" aria-label="announcements" title="announcements"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg></button><button id="sbtn" type="button" hidden aria-label="show who is online">online <b id="scount">0</b></button><button id="mem" type="button" hidden>members</button><button id="me" type="button" class="av" aria-label="your profile"></button></span>
   </header>
   <main id="feed" aria-live="polite"><div class="empty" id="empty">quiet out here.<br>say something first.</div></main>
   <div id="typing" aria-live="polite"><span class="dots"><i></i><i></i><i></i></span><span id="typingTxt"></span></div>
@@ -465,6 +484,7 @@ header h1{background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-
 <div id="note"></div>
 <div id="lightbox" aria-hidden="true"><img alt="full size image"></div>
 <div id="banned" role="alertdialog" aria-labelledby="banTitle" hidden><h2 id="banTitle">you're banned</h2><p>an owner has banned this account from the chat.</p><button id="banOut" type="button" class="ghost">sign out</button></div>
+<div id="callBox" hidden role="alertdialog" aria-label="voice call"><div class="av" id="callAv"></div><div class="cinfo"><b id="callName"></b><small id="callState"></small></div><div class="cbtns"><button id="callOk" type="button" class="ok">answer</button><button id="callMic" type="button">mute</button><button id="callEnd" type="button" class="end">hang up</button></div></div>
 <button id="toast" type="button" aria-live="polite" hidden><b id="toastWho"></b><span id="toastTxt"></span></button>
 
 <script>
@@ -542,6 +562,25 @@ header h1{background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-
 </script>
 
 <script>
+/* startup watchdog: if the page is still on "connecting" after 8 seconds, say why instead of sitting there */
+(()=>{
+  let last='';
+  addEventListener('error',e=>{if(!last)last=(e.message||'error')+(e.lineno?' (line '+e.lineno+')':'')});
+  addEventListener('unhandledrejection',e=>{if(!last)last=String((e.reason&&e.reason.message)||e.reason||'error')});
+  setTimeout(()=>{
+    const st=document.getElementById('statusTxt'),er=document.getElementById('authErr');
+    if(!st||st.textContent!=='connecting')return;
+    st.textContent='not loaded';
+    if(!er)return;
+    er.textContent=location.protocol==='file:'
+      ?'Open this through a web server (like http://localhost:8000) or your hosting link, not as a plain file.'
+      :!window.__nebulaReady
+        ?"Firebase didn't load. Check your connection or ad blocker, then hard refresh (Ctrl+Shift+R)."+(last?' ['+last+']':'')
+        :'Started, but Firebase never answered. Check your connection, then hard refresh.'+(last?' ['+last+']':'');
+  },8000);
+})();
+</script>
+<script>
 /* ======================================================================
    EDIT ME: site settings. This block is the only place you need to touch for these.
    Save the file and upload / deploy it again for changes to go live.
@@ -549,7 +588,7 @@ header h1{background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-
 window.ZC={
   /* MAINTENANCE MODE. true = nobody can log in or sign up, not even people whose login was saved on their device.
      Saved logins are NOT deleted: set this back to false, deploy again, and everyone is let straight back in. */
-  maintenance:true,
+  maintenance:false,
   maintenanceTitle:"down for maintenance",
   maintenanceText:"we're fixing a few things. zahru chat will be back soon.",
 
@@ -641,6 +680,7 @@ const ICE_SERVERS = [
 ];
 /* flat line icons (inline svg) */
 const IC={"x": "<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg>", "plus": "<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>", "menu": "<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h16M4 12h16M4 17h16\"/></svg>", "reply": "<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9 14L4 9l5-5\"/><path d=\"M4 9h10a6 6 0 0 1 6 6v3\"/></svg>", "spk": "<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M11 5L6 9H3v6h3l5 4z\"/><path d=\"M15.5 8.5a5 5 0 0 1 0 7\"/><path d=\"M18.5 5.5a9 9 0 0 1 0 13\"/></svg>", "micoff": "<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z\"/><path d=\"M6 11a6 6 0 0 0 12 0M12 17v4\"/><path d=\"M4 4l16 16\"/></svg>"};
+IC.phone='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>';
 IC.at='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg>';
 let ROOM = "global";
 /* direct messages: DMID is the open conversation (null = a normal channel), convs is the list of my conversations */
@@ -728,7 +768,7 @@ form.addEventListener('submit',async e=>{
 });
 $('out').addEventListener('click',()=>{
   stopTyping();stopBeat();closeProf();
-  Promise.all([leave(),leaveVoice()]).then(()=>signOut(auth));
+  Promise.all([leave(),leaveVoice(),endCall(true)]).then(()=>signOut(auth));
 });
 
 /* ban + mute: moderation/{uid} = {banned, muted, mutedUntil, by, at}. The database rules enforce it; this is the screen side. */
@@ -822,18 +862,25 @@ function listen(){
       renderChans();
     },e=>{console.error(e);showNote("direct messages need the new rules. publish them.")}));
   }
+  subs.push(onSnapshot(callDoc(uid),onCallDoc,e=>{console.error(e);showNote("dm calls need the new rules. publish them.")}));
   subRoom();renderChans();
   unsub=()=>{subs.forEach(f=>f());roomOff()};
 }
 /* text channel subscriptions (typing + messages) live here so switching channels can swap them */
-let roomSubs=[];
-function roomOff(){roomSubs.forEach(f=>f());roomSubs=[]}
+let roomSubs=[],reads={},lastOther=0,myRead=0,readAt=0,readT=null;
+function roomOff(){roomSubs.forEach(f=>f());roomSubs=[];reads={};lastOther=0;myRead=0;clearTimeout(readT)}
 function subRoom(){
   roomOff();const soft=e=>console.error(e);
   roomSubs.push(onSnapshot(roomCol("typing"),sn=>{
     typers={};
     sn.forEach(d=>{if(d.id===uid)return;const x=d.data({serverTimestamps:"estimate"});typers[d.id]={name:x.name,at:x.ts&&x.ts.toMillis?x.ts.toMillis():Date.now()}});
     renderTyping();
+  },soft));
+  /* read receipts: reads/{uid} holds the server time each person last had this chat open at the bottom */
+  roomSubs.push(onSnapshot(roomCol("reads"),sn=>{
+    reads={};
+    sn.forEach(d=>{const x=d.data({serverTimestamps:"estimate"});if(x.ts&&x.ts.toMillis)reads[d.id]={name:x.name,at:x.ts.toMillis()}});
+    renderReceipts();
   },soft));
   const q=query(roomCol("messages"),orderBy("ts"),limitToLast(100));
   roomSubs.push(onSnapshot(q,snap=>{
@@ -844,6 +891,7 @@ function subRoom(){
       if(ch.type!=="added")return;
       const d=ch.doc.data({serverTimestamps:"estimate"}),t=d.ts&&d.ts.toMillis?d.ts.toMillis():0;
       if(t>newest)newest=t;
+      if(d.uid!==uid&&t>lastOther)lastOther=t;
       if(!first&&t>since&&d.uid!==uid){
         if(d.replyTo&&d.replyTo.uid===uid)setTimeout(()=>onReply(ch.doc.id,d),0);
         else if(DMID)setTimeout(()=>onReply(ch.doc.id,d,' messaged you'),0);
@@ -851,16 +899,21 @@ function subRoom(){
     });
     all.forEach((ch,k)=>{
       if(ch.type==="added")add(ch.doc.id,ch.doc.data({serverTimestamps:"estimate"}),first&&k>=from?(k-from)*55:0,!first,first&&k<from);
+      else if(ch.type==="modified"){   /* the server stamped a message we just sent: keep its real time for receipts */
+        const el=feed.querySelector('[data-id="'+ch.doc.id+'"]'),x=ch.doc.data({serverTimestamps:"estimate"});
+        if(el&&x.ts&&x.ts.toMillis)el.dataset.ts=x.ts.toMillis();
+      }
       else if(ch.type==="removed"){
         const el=feed.querySelector('[data-id="'+ch.doc.id+'"]');
         if(el){el.classList.add('out');setTimeout(()=>{if(el.isConnected)removeMsg(el)},450)}
       }
     });
     if(first){pinned=true;follow()}
+    renderReceipts();markRead();
   },e=>{console.error(e);setLive(false,"offline");showNote("Can't read messages. Check your Firestore rules.")}));
 }
 
-function stop(){if(unsub)unsub();unsub=null;roomOff();DMID=null;DMPEER="";convs={};leaveVoice();vcRoster={};ready=false;ranks={};userRank={};userName={};userPhoto={};userBio={};userStatus={};userStText={};userJoined={};pres={};typers={};nextAt=0;stopBeat();renderTyping();closePanel();closeProf();clearReply();side.classList.remove('open');sbody.textContent='';lastSig='';$('mem').hidden=true;feed.innerHTML=EMPTY;pinned=true;lastTop=0;userFm={};newest=0;clearAlerts();stopMods()}
+function stop(){if(unsub)unsub();unsub=null;roomOff();DMID=null;DMPEER="";convs={};leaveVoice();vcRoster={};ready=false;ranks={};userRank={};userName={};userPhoto={};userBio={};userStatus={};userStText={};userJoined={};pres={};typers={};nextAt=0;stopBeat();renderTyping();closePanel();closeProf();clearReply();side.classList.remove('open');sbody.textContent='';lastSig='';$('mem').hidden=true;feed.innerHTML=EMPTY;pinned=true;lastTop=0;userFm={};newest=0;clearAlerts();stopMods();endCall(true);$('callBtn').hidden=true}
 
 const hue=s=>{let h=0;for(const ch of s)h=(h*31+ch.charCodeAt(0))%360;return h};
 let userFm={},ranks={},userRank={},userName={},userPhoto={},typers={},userBio={},userStatus={},userStText={},userJoined={},pres={};
@@ -942,7 +995,7 @@ function add(id,d,delay=0,live=false,still=false){
   const me=d.uid===uid;
   const prev=feed.lastElementChild;
   const cont=!!(prev&&prev.classList.contains('msg')&&!prev.classList.contains('out')&&prev.dataset.uid===(d.uid||''));
-  const m=document.createElement('div');m.className='msg'+(me?' me':'')+(cont?' cont':'')+(live?' fx':'')+(still?' still':'');m.dataset.id=id;m.dataset.uid=d.uid||'';
+  const m=document.createElement('div');m.className='msg'+(me?' me':'')+(cont?' cont':'')+(live?' fx':'')+(still?' still':'');m.dataset.id=id;m.dataset.uid=d.uid||'';m.dataset.ts=(d.ts&&d.ts.toMillis?d.ts.toMillis():Date.now());
   if(cont)prev.classList.add('stack');
   const open=()=>openProf(d.uid);
   const av=document.createElement('div');av.className='av';av.tabIndex=0;av.setAttribute('role','button');av.setAttribute('aria-label','view profile');
@@ -974,7 +1027,9 @@ function add(id,d,delay=0,live=false,still=false){
   del.onclick=()=>deleteDoc(doc(roomCol("messages"),id)).catch(e=>{console.error(e);showNote("couldn't delete that message.")});
   tools.append(rp,del);bl.append(b,tools);
   if(delay)m.style.animationDelay=delay+'ms';
-  body.append(w,bl);m.append(av,body);feed.append(m);decorate(m);
+  body.append(w,bl);
+  if(me){const rr=document.createElement('div');rr.className='rr';rr.hidden=true;body.append(rr)}
+  m.append(av,body);feed.append(m);decorate(m);
   if(live)window.dispatchEvent(new CustomEvent('nebula-pulse',{detail:me?1:.7}));
   follow(live);
 }
@@ -1036,6 +1091,39 @@ function renderMembers(){
     });
   }
 }
+
+/* read receipts. Each person writes reads/{uid} (server time) when the chat is open, in view and scrolled to the bottom.
+   You see "seen by ..." under the newest of YOUR messages that each person has read. Invisible members send no receipts. */
+function markRead(){
+  if(!db||!uid||!ready||!lastOther||lastOther<=myRead)return;
+  if(document.hidden||!document.hasFocus()||gap()>240||userStatus[uid]==='invisible')return;
+  const wait=1200-(Date.now()-readAt);
+  if(wait>0){clearTimeout(readT);readT=setTimeout(markRead,wait+50);return}
+  myRead=lastOther;readAt=Date.now();
+  setDoc(doc(roomCol("reads"),uid),{name,ts:serverTimestamp()}).catch(e=>{console.error(e);myRead=0});
+}
+function renderReceipts(){
+  const mine=[...feed.querySelectorAll('.msg.me:not(.out)')];if(!mine.length)return;
+  const by=new Map();   /* message element -> names of the people whose newest read message is that one */
+  const known=Object.keys(userName).length>0;
+  for(const id in reads){
+    if(id===uid||(known&&!userName[id]))continue;
+    let hit=null;
+    for(const el of mine){if(Number(el.dataset.ts)<=reads[id].at)hit=el;else break}
+    if(hit){if(!by.has(hit))by.set(hit,[]);by.get(hit).push(userName[id]||reads[id].name||'someone')}
+  }
+  let changed=false;
+  for(const el of mine){
+    const rr=el.querySelector('.rr');if(!rr)continue;
+    const n=by.get(el),txt=!n?'':DMID?'seen':'seen by '+(n.length>3?n.slice(0,3).join(', ')+' +'+(n.length-3):n.join(', '));
+    if(rr.textContent!==txt){rr.textContent=txt;rr.title=n&&!DMID?n.join(', '):'';rr.hidden=!txt;changed=true}
+    el.classList.toggle('hasrr',!!txt);
+  }
+  if(changed)follow();
+}
+addEventListener('focus',markRead);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)markRead()});
+feed.addEventListener('scroll',()=>{if(gap()<=240)markRead()},{passive:true});
 
 /* typing indicators: tiny short-lived docs at rooms/{room}/typing/{uid} */
 const typingRef=()=>doc(roomCol("typing"),uid);
@@ -1550,6 +1638,7 @@ function dmPing(id,peer){   /* someone wrote to you in a dm you don't have open 
 }
 function paintComposer(){
   PH=DMID?'message '+(userName[DMPEER]||'them')+'...':'say something...';
+  $('callBtn').hidden=!DMID;
   if(!mutedNow(myMod)&&Date.now()>=nextAt)box.placeholder=PH;
 }
 function renderChans(){
@@ -1649,6 +1738,7 @@ async function joinVoice(ch){
   if(!uid||!db)return;
   $('chans').classList.remove('open');
   if(vc&&vc.ch===ch)return;
+  if(call)return showNote("hang up your call first.");
   if(mutedNow(myMod))return showNote("you're muted.");
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return showNote("voice needs https and a browser with microphone support.");
   if(vc)await leaveVoice();
@@ -1724,6 +1814,155 @@ $('vcDeaf').onclick=()=>{if(!vc)return;vc.deaf=!vc.deaf;Object.values(vc.peers).
 $('vcLeave').onclick=()=>leaveVoice();
 addEventListener('pagehide',()=>{if(vc)deleteDoc(memDoc(vc.ch,uid)).catch(()=>{})});
 setInterval(()=>{if(uid){renderChans();vcPaint()}},15000);
+
+/* ===== dm calls: 1 to 1 voice. calls/{callee} is the ring + state doc for a call TO that person;
+   calls/{callee}/signals carries the WebRTC offer, answer and ICE (same STUN/TURN list as voice channels) ===== */
+let call=null,ring=null;
+const callDoc=callee=>doc(db,"calls",callee),callSigs=callee=>collection(db,"calls",callee,"signals");
+const callGum=()=>navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+const callOk=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.RTCPeerConnection);
+function ringStart(out){
+  ringStop();
+  try{
+    const ac=new(window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume();
+    const beep=()=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=out?440:620;g.gain.value=.05;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.35)};
+    beep();ring={ac,t:setInterval(beep,out?2500:1600)};
+  }catch(e){}
+}
+function ringStop(){if(ring){clearInterval(ring.t);try{ring.ac.close()}catch(e){}ring=null}}
+const fmtDur=ms=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function callPaint(){
+  const box=$('callBox');box.hidden=!call;if(!call)return;
+  const who=userName[call.peer]||call.peerName||'someone',inc=call.role==='callee'&&call.status==='ringing';
+  $('callName').textContent=who;paintAv($('callAv'),call.peer,who);
+  $('callOk').hidden=!inc;$('callMic').hidden=inc||call.status!=='active';
+  $('callEnd').textContent=inc?'decline':call.status==='ringing'?'cancel':'hang up';
+  $('callMic').textContent=call.mic?'mute':'unmute';$('callMic').classList.toggle('bad',!call.mic);
+  $('callState').textContent=inc?'incoming call':call.status==='ringing'?'calling...':call.conn==='connected'?fmtDur(Date.now()-call.t0):'connecting...';
+}
+function callSend(me,type,data){addDoc(callSigs(me.callee),{from:uid,to:me.peer,type,data,ts:serverTimestamp()}).catch(e=>console.error(e))}
+function callPc(me){
+  const pc=new RTCPeerConnection({iceServers:ICE_SERVERS});me.pc=pc;
+  me.audio=new Audio();me.audio.autoplay=true;vcAudioBox.append(me.audio);
+  me.stream.getTracks().forEach(t=>pc.addTrack(t,me.stream));
+  pc.onicecandidate=e=>{if(e.candidate)callSend(me,'ice',JSON.stringify(e.candidate))};
+  pc.ontrack=e=>{me.audio.srcObject=e.streams[0];me.audio.play().catch(()=>{})};
+  pc.onconnectionstatechange=()=>{
+    if(call!==me)return;me.conn=pc.connectionState;
+    if(pc.connectionState==='connected')me.t0=Date.now();
+    if(pc.connectionState==='failed'){showNote("the call couldn't connect. strict networks may need a TURN server in ICE_SERVERS.");endCall(true);return}
+    callPaint();
+  };
+  return pc;
+}
+const callFlush=me=>me.pend.splice(0).forEach(c=>me.pc.addIceCandidate(c).catch(()=>{}));
+async function onCallSig(me,d){
+  try{
+    if(d.type==='offer'&&me.role==='callee'){
+      const pc=me.pc||callPc(me);
+      await pc.setRemoteDescription(JSON.parse(d.data));callFlush(me);
+      const a=await pc.createAnswer();await pc.setLocalDescription(a);
+      callSend(me,'answer',JSON.stringify(pc.localDescription));
+    }else if(d.type==='answer'&&me.role==='caller'){
+      if(!me.pc||me.pc.signalingState!=='have-local-offer')return;
+      await me.pc.setRemoteDescription(JSON.parse(d.data));callFlush(me);
+    }else if(d.type==='ice'){
+      const c=JSON.parse(d.data);
+      if(me.pc&&me.pc.remoteDescription)await me.pc.addIceCandidate(c).catch(()=>{});else me.pend.push(c);
+    }
+  }catch(e){console.error(e)}
+}
+async function callListen(me){
+  const mine=()=>query(callSigs(me.callee),where('to','==',uid));
+  (await getDocs(mine()).catch(()=>({forEach(){}}))).forEach(d=>deleteDoc(d.ref).catch(()=>{}));   /* leftovers from an earlier call */
+  if(call!==me)return;
+  me.offSig=onSnapshot(mine(),sn=>sn.docChanges().forEach(c=>{
+    if(c.type!=='added')return;const d=c.doc.data();deleteDoc(c.doc.ref).catch(()=>{});
+    me.chain=me.chain.then(()=>call===me?onCallSig(me,d):0);
+  }),e=>{console.error(e);showNote("dm calls need the new rules. publish them.")});
+}
+function newCall(peer,role,peerName){
+  return {peer,callee:role==='caller'?peer:uid,role,status:'ringing',stream:null,pc:null,audio:null,pend:[],mic:true,conn:'',t0:0,peerName:peerName||'',
+    chain:Promise.resolve(),offSig:null,offDoc:null,beat:null,ringT:null,tick:setInterval(()=>{if(call)callPaint()},1000)};
+}
+async function startCall(peer){
+  if(!uid||!db||!peer||peer===uid)return;
+  if(call)return showNote("you're already in a call.");
+  if(mutedNow(myMod))return showNote("you're muted.");
+  if(!callOk())return showNote("calls need https and a browser with microphone support.");
+  if(vc)await leaveVoice();
+  let stream;
+  try{stream=await callGum()}catch(e){console.error(e);return showNote("couldn't open your microphone. allow mic access and try again.")}
+  if(call){stream.getTracks().forEach(t=>t.stop());return}
+  const me=call=newCall(peer,'caller',userName[peer]||'');me.stream=stream;
+  callPaint();
+  await callListen(me);if(call!==me)return;
+  try{await setDoc(callDoc(peer),{from:uid,name:name||'anon',status:'ringing',ts:serverTimestamp()})}
+  catch(e){console.error(e);endCall(false);return showNote(e&&e.code==='permission-denied'?"couldn't call. they may be on another call, or the new rules aren't published.":"couldn't start the call.")}
+  if(call!==me)return;
+  ringStart(true);
+  me.ringT=setTimeout(()=>{if(call===me&&me.status==='ringing'){showNote((userName[peer]||'they')+" didn't answer.");endCall(true)}},45000);
+  me.offDoc=onSnapshot(callDoc(peer),sn=>{
+    if(call!==me)return;
+    if(!sn.exists()){showNote(me.status==='active'?"the call ended.":(userName[peer]||'they')+" declined the call.");endCall(false);return}
+    if(sn.data().status==='active'&&me.status!=='active'){
+      me.status='active';me.t0=Date.now();ringStop();clearTimeout(me.ringT);
+      const pc=callPc(me);
+      pc.createOffer().then(o=>pc.setLocalDescription(o)).then(()=>callSend(me,'offer',JSON.stringify(pc.localDescription))).catch(console.error);
+      callPaint();
+    }
+  },e=>{console.error(e);endCall(false)});
+}
+/* the callee's page watches calls/{me}: a ringing doc is an incoming call, a missing doc means it ended */
+function onCallDoc(sn){
+  if(!uid)return;
+  if(!sn.exists()){
+    if(call&&call.role==='callee'){showNote(call.status==='ringing'?"missed call from "+(userName[call.peer]||call.peerName||'someone')+".":"the call ended.");endCall(false)}
+    return;
+  }
+  const x=sn.data({serverTimestamps:"estimate"}),ts=x.ts&&x.ts.toMillis?x.ts.toMillis():Date.now();
+  if(x.status!=='ringing'||call||x.from===uid||nowS()-ts>60000)return;
+  const me=call=newCall(x.from,'callee',String(x.name||'someone'));
+  callPaint();
+  const dnd=userStatus[uid]==='dnd',who=userName[x.from]||me.peerName;
+  if(!dnd){
+    ringStart(false);
+    if(document.hidden||!document.hasFocus()){document.title='('+(++unread)+') '+baseTitle;if(wantsNotif())systemNotify('call-'+x.from,who,'is calling you',' is calling',()=>{})}
+  }
+  me.ringT=setTimeout(()=>{if(call===me&&me.status==='ringing'){showNote("missed call from "+who+".");endCall(false)}},Math.max(5000,60000-(nowS()-ts)));
+}
+async function answerCall(){
+  const me=call;if(!me||me.role!=='callee'||me.status!=='ringing')return;
+  if(!callOk()){showNote("calls need https and a browser with microphone support.");return endCall(true)}
+  if(vc)await leaveVoice();
+  let stream;
+  try{stream=await callGum()}catch(e){console.error(e);showNote("couldn't open your microphone. allow mic access and try again.");return endCall(true)}
+  if(call!==me){stream.getTracks().forEach(t=>t.stop());return}
+  me.stream=stream;ringStop();clearTimeout(me.ringT);
+  await callListen(me);if(call!==me)return;
+  try{await updateDoc(callDoc(uid),{status:'active',ts:serverTimestamp()})}
+  catch(e){console.error(e);showNote("couldn't answer. the call may have ended.");return endCall(false)}
+  if(call!==me)return;
+  me.status='active';me.t0=Date.now();
+  me.beat=setInterval(()=>updateDoc(callDoc(uid),{status:'active',ts:serverTimestamp()}).catch(()=>{}),30000);   /* keeps the call from looking stale */
+  callPaint();
+}
+async function endCall(del=true){
+  const me=call;if(!me)return;call=null;
+  ringStop();clearInterval(me.beat);clearInterval(me.tick);clearTimeout(me.ringT);
+  [me.offDoc,me.offSig].forEach(f=>f&&f());
+  if(me.pc){me.pc.onicecandidate=me.pc.ontrack=me.pc.onconnectionstatechange=null;try{me.pc.close()}catch(e){}}
+  if(me.audio){me.audio.srcObject=null;me.audio.remove()}
+  if(me.stream)me.stream.getTracks().forEach(t=>t.stop());
+  callPaint();
+  if(del&&db&&uid)await deleteDoc(callDoc(me.callee)).catch(()=>{});
+}
+$('callBtn').innerHTML=IC.phone;
+$('callBtn').onclick=()=>startCall(DMPEER);
+$('callOk').onclick=answerCall;
+$('callEnd').onclick=()=>endCall(true);
+$('callMic').onclick=()=>{if(!call||!call.stream)return;call.mic=!call.mic;call.stream.getAudioTracks().forEach(t=>t.enabled=call.mic);callPaint()};
+addEventListener('pagehide',()=>{if(call&&db&&uid)deleteDoc(callDoc(call.callee)).catch(()=>{})});
 renderChans();
 </script>
 </body>
