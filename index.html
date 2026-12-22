@@ -707,6 +707,50 @@ html:not(.lowfx) input:focus,html:not(.lowfx) select:focus{scale:1.02}
 /* restore the profile popup's centred edit/save buttons (page rules overrode them) */
 #prof #editBox .acts{justify-content:center}
 #prof #saveProf{align-self:center}
+/* ---- mobile: smaller text + looser touch targets on narrow screens ---- */
+@media(max-width:640px){
+  html{font-size:12px}
+  body{-webkit-text-size-adjust:100%}
+  header{padding:6px 8px 10px}
+  header h1{font-size:16px}
+  header span{font-size:11px}
+  .who{font-size:10.5px}
+  .bub{padding:7px 11px;font-size:12px}
+  .msg{padding-bottom:1px}
+  #feed{padding-bottom:6px;gap:4px}
+  form.bar{padding:6px;gap:8px}
+  textarea{max-height:100px;padding:6px 5px 6px 10px}
+  #send,#plus{width:38px;height:38px}
+  #send svg{width:16px;height:16px}
+  .av{width:28px;height:28px;font-size:12px}
+  #me{width:30px;height:30px;font-size:13px}
+  .hero h2{font-size:22px}
+  #pageMain{padding-top:calc(env(safe-area-inset-top,0px) + 24px);padding-left:16px;padding-right:16px}
+  #pageMain section,#setErr{max-width:none}
+  #pageNav{padding:calc(env(safe-area-inset-top,0px) + 34px) 10px 12px}
+  #prof .card{padding:20px 16px 16px}
+  .av.big{width:80px;height:80px;font-size:34px}
+  #panel{padding:calc(env(safe-area-inset-top,0px) + 10px) 12px calc(env(safe-area-inset-bottom,0px) + 12px)}
+  .row{padding:8px 10px}
+  .mrow{padding:4px 6px}
+  .mrow .nn{font-size:12.5px}
+  .mrow .st{font-size:10.5px}
+  .sh h3{font-size:13px}
+  #sclose{font-size:20px}
+  #callBox{width:min(340px,96vw);padding:8px 10px}
+  #callBox .av{width:32px;height:32px;font-size:14px}
+  #ann .card{padding:20px 16px}
+  #gate form{width:min(300px,92vw)}
+  #gate h2{font-size:22px}
+  #gate input{padding:11px 14px}
+  .tabs button{padding:7px}
+  #replyBar{margin:0 4px 4px;padding:4px 8px 4px 10px;font-size:11.5px}
+  .rp{font-size:14px}
+  .rq{font-size:11px;padding:3px 7px}
+  #toast{font-size:12px;padding:8px 12px}
+  .empty{font-size:12px}
+  .sg h4{font-size:10.5px}
+}
 </style>
 </head>
 <body>
