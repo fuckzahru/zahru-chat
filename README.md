@@ -1,17 +1,11 @@
 # zahru chat
 a simple but fluid chat service
+
+## *WARNING*
+zahru chat is still in beta, so don't expect everything to work out of the box. report bugs in issues, and ill get to working on it as soon as i can.
+
 ## features
-- voice chat
-- image and file support
-- chatting
-- multiple rooms
-- and more
-## to do
-~~- last.fm support~~ not possible as of now, and not enough users using last.fm, maybe mzk integration?
-- low power mode
-- ai moderation and word blacklist caue fuck spammers
-- a currency?
-- badges
-- more qol updates, and bug fixes
-- zc link bay
-- alt detection
+- plain texting in global chatrooms
+- direct messaging
+- images (to conserve our database, we compress your image)
+- profile customization
