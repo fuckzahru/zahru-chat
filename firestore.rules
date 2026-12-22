@@ -51,6 +51,33 @@ service cloud.firestore {
         && request.resource.data.at == request.time;
     }
 
+    function isMutedUser(id) {
+      let m = get(/databases/$(database)/documents/moderation/$(id)).data;
+      return m.get('muted', false) == true && (m.get('mutedUntil', null) == null || m.mutedUntil > request.time);
+    }
+    // public marker that leaves a muted or banned person out of member lists
+    match /hidden/{userId} {
+      allow read: if active();
+      allow create, update: if isOwner() && request.auth.uid != userId && !targetIsOwner(userId)
+        && request.resource.data.keys().hasOnly(['until']);
+      allow delete: if isOwner();
+    }
+
+    // which accounts have signed in on which browser
+    function onDevice(device) {
+      return exists(/databases/$(database)/documents/deviceLinks/$(request.auth.uid + '_' + device));
+    }
+    match /deviceLinks/{linkId} {
+      allow read: if isOwner() || (active() && onDevice(resource.data.device));
+      allow create, update: if active()
+        && request.resource.data.keys().hasOnly(['uid', 'device', 'name', 'ts'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.device is string && request.resource.data.device.size() == 32
+        && linkId == request.auth.uid + '_' + request.resource.data.device
+        && myName(request.resource.data.name)
+        && request.resource.data.ts == request.time;
+    }
+
     // ranks are edited only in the Firebase console
     match /ranks/{rank} {
       allow read: if active();
@@ -84,7 +111,12 @@ service cloud.firestore {
     function validProfileEdit() {
       let d = request.resource.data;
       let changed = d.diff(resource.data).affectedKeys();
-      return changed.hasOnly(['name', 'bio', 'statusText', 'status', 'photo', 'lastfm'])
+      return changed.hasOnly(['name', 'bio', 'statusText', 'status', 'photo', 'lastfm', 'lbz', 'deco', 'plate'])
+        && (!changed.hasAny(['deco']) || (d.deco in ['', 'glow']
+            || d.deco in get(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.owned))
+        && (!changed.hasAny(['plate']) || d.plate == ''
+            || (d.plate in ['p_star', 'p_nebula', 'p_aurora', 'p_ember', 'p_gold', 'p_comet']
+                && d.plate in get(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.owned))
         && (!changed.hasAny(['name']) || myName(d.name))
         && (!changed.hasAny(['bio']) || (d.bio is string && d.bio.size() <= 160))
         && (!changed.hasAny(['statusText']) || (d.statusText is string && d.statusText.size() <= 40))
@@ -92,8 +124,93 @@ service cloud.firestore {
         && (!changed.hasAny(['photo']) || !('photo' in d)
             || (d.photo is string && d.photo.size() <= 24000
                 && d.photo.matches('data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+')))
+        && (!changed.hasAny(['lbz']) || !('lbz' in d)
+            || (d.lbz is string && d.lbz.matches('[^/?#%]{1,64}')))
         && (!changed.hasAny(['lastfm']) || !('lastfm' in d)
             || (d.lastfm is string && d.lastfm.matches('[A-Za-z0-9_-]{2,15}')));
+    }
+
+    // ---- coins, quests and shop (keep the numbers in step with index.html) ----
+    function emptyWallet() {
+      return {'coins': 0, 'day': 0, 'ts': timestamp.date(2000, 1, 1), 'msgs': 0, 'replies': 0, 'images': 0, 'polls': 0, 'claimed': [], 'owned': []};
+    }
+    // 2 coins for a brand new channel message written in the same batch, at most every 15s
+    function earn(o) {
+      let d = request.resource.data;
+      let path = /databases/$(database)/documents/rooms/$(d.room)/messages/$(d.last);
+      let m = getAfter(path).data;
+      let same = o.day == d.day;
+      return d.keys().hasOnly(['coins', 'day', 'ts', 'room', 'last', 'msgs', 'replies', 'images', 'polls', 'claimed', 'owned'])
+        && !muted() && !exists(path) && m.uid == request.auth.uid
+        && d.ts == request.time && o.ts < request.time - duration.value(15, 's')
+        && d.day == int(request.time.toMillis() / 86400000)
+        && d.coins == o.coins + 2
+        && d.msgs == (same ? o.msgs : 0) + 1
+        && d.replies == (same ? o.replies : 0) + ('replyTo' in m ? 1 : 0)
+        && d.images == (same ? o.images : 0) + ('image' in m ? 1 : 0)
+        && d.polls == (same ? o.polls : 0) + ('poll' in m ? 1 : 0)
+        && d.claimed == (same ? o.claimed : [])
+        && d.owned == o.owned;
+    }
+    function customQuest(id) {
+      let c = get(/databases/$(database)/documents/quests/$(id)).data;
+      return [c.type, c.goal, c.pay];
+    }
+    function ownerNewWallet() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['coins', 'day', 'ts', 'msgs', 'replies', 'images', 'polls', 'claimed', 'owned'])
+        && d.coins is int && d.coins >= 0 && d.coins <= 100000 && d.day == 0 && d.ts == timestamp.date(1970, 1, 1)
+        && d.msgs == 0 && d.replies == 0 && d.images == 0 && d.polls == 0 && d.claimed == [] && d.owned == [];
+    }
+    // custom quests, added by owners
+    match /quests/{questId} {
+      allow read: if active();
+      allow delete: if isOwner();
+      allow create: if isOwner()
+        && request.resource.data.keys().hasOnly(['label', 'type', 'goal', 'pay'])
+        && request.resource.data.label is string && request.resource.data.label.size() <= 60
+        && request.resource.data.type in ['msgs', 'replies', 'images', 'polls']
+        && request.resource.data.goal is int && request.resource.data.goal >= 1 && request.resource.data.goal <= 500
+        && request.resource.data.pay is int && request.resource.data.pay >= 1 && request.resource.data.pay <= 10000;
+    }
+    function claim() {
+      let d = request.resource.data;
+      let o = resource.data;
+      let id = d.claimed[d.claimed.size() - 1];
+      let built = {'chat': ['msgs', 10, 30], 'reply': ['replies', 3, 20], 'image': ['images', 1, 15], 'poll': ['polls', 1, 15]};
+      let q = id in built ? built[id] : customQuest(id);
+      return d.diff(o).affectedKeys().hasOnly(['claimed', 'coins'])
+        && o.day == int(request.time.toMillis() / 86400000)
+        && !(id in o.claimed) && d.claimed == o.claimed.concat([id])
+        && o[q[0]] >= q[1] && d.coins == o.coins + q[2];
+    }
+    function buy() {
+      let d = request.resource.data;
+      let o = resource.data;
+      let item = d.owned[d.owned.size() - 1];
+      let price = {'frost': 100, 'gold': 150, 'double': 200, 'nebula': 300,
+        'ember': 150, 'rose': 150, 'eclipse': 250, 'aurora': 350, 'p_star': 100, 'p_nebula': 200, 'p_aurora': 300, 'p_ember': 200, 'p_gold': 250, 'p_comet': 350}[item];
+      return d.diff(o).affectedKeys().hasOnly(['owned', 'coins'])
+        && !(item in o.owned) && d.owned == o.owned.concat([item])
+        && d.coins == o.coins - price && d.coins >= 0;
+    }
+    match /wallets/{userId} {
+      allow read: if isMe(userId) || isOwner();
+      // owners can give or take coins
+      allow create: if isOwner() && ownerNewWallet();
+      allow update: if isOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['coins'])
+        && request.resource.data.coins is int && request.resource.data.coins >= 0;
+      allow create: if isMe(userId) && earn(emptyWallet());
+      allow update: if isMe(userId) && (earn(resource.data) || claim() || buy());
+    }
+
+    match /banners/{userId} {
+      allow read: if active();
+      allow create, update: if isMe(userId)
+        && request.resource.data.keys().hasOnly(['img'])
+        && request.resource.data.img is string && request.resource.data.img.size() <= 60000
+        && request.resource.data.img.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+');
+      allow delete: if isMe(userId) || isOwner();
     }
 
     match /presence/{userId} {
@@ -109,13 +226,19 @@ service cloud.firestore {
     match /rooms/{room}/messages/{messageId} {
       allow read: if active();
       allow create: if active() && !muted() && validMsg();
-      allow delete: if active() && canI('canDelete');
+      allow update: if active() && !muted() && validVote();
+      // anyone may clear channel messages older than 7 days (keep in step with MSG_DAYS in index.html)
+      allow delete: if active() && (resource.data.ts < request.time - duration.value(7, 'd')
+        || canI('canDelete')
+        || (isOwner() && !targetIsOwner(resource.data.uid)
+            && exists(/databases/$(database)/documents/moderation/$(resource.data.uid))
+            && (isBanned(resource.data.uid) || isMutedUser(resource.data.uid))));
     }
 
     // the checks every chat message must pass, in channels and in direct messages
     function validMsg() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['text', 'name', 'uid', 'ts', 'replyTo', 'image'])
+      return d.keys().hasOnly(['text', 'name', 'uid', 'ts', 'replyTo', 'image', 'poll', 'votes'])
         && d.uid == request.auth.uid
         && myName(d.name)
         && d.text is string
@@ -124,7 +247,24 @@ service cloud.firestore {
         && (d.text.size() > 0 || 'image' in d)
         && d.ts == request.time
         && (!('image' in d) || validImage(d.image))
-        && (!('replyTo' in d) || validReply(d.replyTo));
+        && (!('replyTo' in d) || validReply(d.replyTo))
+        && (('poll' in d) ? validPoll(d) : !('votes' in d));
+    }
+
+    function validOpt(p, i) { return p.size() <= i || (p[i] is string && p[i].size() <= 80); }
+    function validPoll(d) {
+      let p = d.poll;
+      return p is list && p.size() >= 2 && p.size() <= 6 && d.votes == {}
+        && validOpt(p, 0) && validOpt(p, 1) && validOpt(p, 2) && validOpt(p, 3) && validOpt(p, 4) && validOpt(p, 5);
+    }
+    // a vote may only add, change or remove your own entry
+    function validVote() {
+      let v = request.resource.data.get('votes', {});
+      return 'poll' in resource.data
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
+        && v.diff(resource.data.votes).affectedKeys().hasOnly([request.auth.uid])
+        && (!(request.auth.uid in v) || (v[request.auth.uid] is int
+            && v[request.auth.uid] >= 0 && v[request.auth.uid] < resource.data.poll.size()));
     }
 
     // chat images are resized in the page and stored as a jpeg data URL (keep in step with IMG_MAX in index.html)
@@ -175,6 +315,16 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid == userId;
     }
 
+    match /rooms/{room}/reads/{userId} {
+      allow read: if active();
+      allow create, update: if isMe(userId) && validRead();
+    }
+    function validRead() {
+      return request.resource.data.keys().hasOnly(['name', 'ts'])
+        && myName(request.resource.data.name)
+        && request.resource.data.ts == request.time;
+    }
+
     // ---- direct messages ----
     // A conversation id is the two user ids, sorted and joined with "_". dms/{pair} says who is in it and who spoke last
     // (for the unread dot). The messages and typing markers live under it. Only the two people in it can read or write
@@ -195,6 +345,7 @@ service cloud.firestore {
     match /dms/{pair}/messages/{messageId} {
       allow read: if inDm(pair);
       allow create: if inDm(pair) && !muted() && validMsg();
+      allow update: if inDm(pair) && !muted() && validVote();
       // you can delete your own dm messages, nobody else's
       allow delete: if inDm(pair) && resource.data.uid == request.auth.uid;
     }
@@ -205,6 +356,51 @@ service cloud.firestore {
         && myName(request.resource.data.name)
         && request.resource.data.ts == request.time;
       allow delete: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /dms/{pair}/reads/{userId} {
+      allow read: if inDm(pair);
+      allow create, update: if inDm(pair) && isMe(userId) && validRead();
+    }
+
+    // ---- dm calls ----
+    // calls/{callee} is the ring and state of a call to that person
+    function validRing(callee) {
+      let d = request.resource.data;
+      return active() && !muted() && request.auth.uid != callee
+        && d.keys().hasOnly(['from', 'name', 'status', 'ts'])
+        && d.from == request.auth.uid
+        && myName(d.name)
+        && d.status == 'ringing'
+        && d.ts == request.time;
+    }
+    function inCall(callee, a, b) {
+      let caller = get(/databases/$(database)/documents/calls/$(callee)).data.from;
+      return (a == callee && b == caller) || (a == caller && b == callee);
+    }
+    match /calls/{callee} {
+      // a missing doc must be readable, so the caller can tell the call was declined
+      allow get: if active() && (request.auth.uid == callee || resource == null || resource.data.from == request.auth.uid);
+      allow create: if validRing(callee);
+      // a call left behind (no update for 90s) can be replaced
+      allow update: if validRing(callee) && resource.data.ts < request.time - duration.value(90, 's');
+      // the person being called answers and keeps the call alive
+      allow update: if isMe(callee)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'ts'])
+        && request.resource.data.status == 'active'
+        && request.resource.data.ts == request.time;
+      allow delete: if signedIn() && (request.auth.uid == callee || resource.data.from == request.auth.uid);
+    }
+    match /calls/{callee}/signals/{sigId} {
+      allow read: if active() && resource.data.to == request.auth.uid;
+      allow create: if active() && !muted()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'type', 'data', 'ts'])
+        && request.resource.data.from == request.auth.uid
+        && inCall(callee, request.auth.uid, request.resource.data.to)
+        && request.resource.data.type in ['offer', 'answer', 'ice']
+        && request.resource.data.data is string && request.resource.data.data.size() <= 20000
+        && request.resource.data.ts == request.time;
+      allow delete: if active() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
     }
   }
 }

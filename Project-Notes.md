@@ -1,6 +1,6 @@
 # Project notes: zahru chat, VUS chat, MZK and MZK Player
 
-One combined reference for all of the projects. Last updated 2026-12-18 (direct messages, announcements popup and maintenance mode added to zahru chat).
+One combined reference for all of the projects. Last updated 2026-12-22 (UI fixes in zahru chat).
 
 **Contents**
 
@@ -58,15 +58,24 @@ If you add a Last.fm API key to `index.html`, paste it again into each new versi
 
 ## A3. Features
 
+**Layout (Discord style, zahru colours)**
+- Far-left rail with two buttons: **direct messages** (badge counts unread chats) and **zahru chat** (the server).
+- Next column: the channel list in the server, or your conversation list in direct messages. Your avatar, name and status sit at the bottom; click them to open your profile page, or the gear for settings. The voice panel sits above it and stays visible in both sections.
+- Top bar: channel or person name, connection status, call button (DMs only), announcements, **manage** (the rank members panel) and **online** (shows or hides the member list). Direct messages have no member list.
+- Messages are flat rows, everyone on the left, with name and time. Messages from the same person within 7 minutes are grouped, and replies always show the name. Reply and delete appear on hover.
+- Under 1000 px the rail and list are one drawer (menu button).
+- The layout styles are one block at the end of the `<style>` section, headed `DISCORD-STYLE LAYOUT`.
+
 **Look and feel**
 - Pure `#000` background, three-layer twinkling starfield with mouse and tilt parallax, shooting stars, spring animations.
+- **Heavy motion:** slam-in messages, bouncy popups and panels, list staggers on view switches, press ripples, a particle burst on send, drifting aurora, floating and pulsing accents. CSS block headed `HEAVY MOTION` plus one small script at the end of `index.html`. Off in low-end mode (devices reporting 4 or fewer cores or 4 GB or less, or slow frames) and with "reduce motion"; paused in hidden tabs.
 - The sky flares and a ripple fires when messages are sent or received. It lightens itself on slow devices and respects "reduce motion".
 - "zahru chat" wordmark with a twinkling star logo. The UI is lowercase; people's own messages stay as typed.
 
 **Chat**
-- Realtime messages, last 100 loaded, max 500 characters, grouped by sender.
+- Realtime messages, last 50 loaded, max 500 characters, grouped by sender.
 - Images: a **+** button on the left of the message bar (or paste an image) attaches a picture, with a preview chip and an x to remove it. Images are resized in the browser (about 900 px, jpeg) and stored inside the message as a data URL (`image`, max 230,000 characters, `IMG_MAX` in `index.html`). Click an image to view it full screen. A message can be text, an image, or both.
-- **Channels:** a left sidebar lists text channels and voice channels. Edit `TEXT_CHANNELS` and `VOICE_CHANNELS` near the top of the script to add, rename or remove them (ids: letters, numbers and dashes; `global` is the original room). Text channels are just rooms, so each keeps its own messages and typing indicators. Under 1000 px the list becomes a drawer (the menu button in the header).
+- **Channels:** the server's sidebar lists text channels and voice channels. Edit `TEXT_CHANNELS` and `VOICE_CHANNELS` near the top of the script to add, rename or remove them (ids: letters, numbers and dashes; `global` is the original room). Text channels are just rooms, so each keeps its own messages and typing indicators. Under 1000 px the list is in the drawer (the menu button in the header).
 - **Voice (WebRTC):** click a voice channel to join (needs mic permission and https). Audio is peer to peer, a full mesh, up to `VC_MAX` (8) people per channel. Firestore carries only the signaling (`voice/{channel}/members` and `voice/{channel}/signals`). Controls: mic on/off, deafen, leave, and a volume slider per person. STUN servers are set in `ICE_SERVERS`; add a TURN server there for people on strict networks.
 - **Resizable panels:** drag the edge of the channel list, the edge of the online list, or the top edge of the voice panel. Sizes are remembered per device (localStorage).
 - Login screen text under the logo is the `LOGIN_TAGLINE` string near the top of the script. Edit that one line to change it.
@@ -74,7 +83,7 @@ If you add a Last.fm API key to `index.html`, paste it again into each new versi
 - Typing indicators, per-rank slow mode, delete button for ranks with `canDelete`.
 
 **Direct messages**
-- Open someone's profile (click their name, avatar or an entry in the online list) and press **send a message**. Your chats are listed in the channel sidebar under **direct messages**, newest first, with a dot for unread ones (and a dot on the menu button on phones).
+- Open someone's profile (click their name, avatar or an entry in the online list) and press **send a message**. Direct messages have their own section (the top button on the rail), apart from the channels. Chats are listed newest first with a dot for unread ones, a count on the rail button, and a dot on the menu button on phones. The rail button reopens your last conversation.
 - A DM works like a channel: replies, images, typing indicator, the same 500 character limit and slow mode. Differences: you can delete only your own DM messages (rank does not matter), and a banned or muted member can't send.
 - Private: only the two people in a conversation can read it, owners and admins included (the rules enforce it). You can still see the data as the project owner in the Firebase console.
 - When someone writes to you in a DM you don't have open, a popup appears (and a browser alert if reply notifications are on). The unread dot is remembered per device (localStorage `zchat_dmseen_<uid>`).
@@ -89,11 +98,32 @@ If you add a Last.fm API key to `index.html`, paste it again into each new versi
 - Follows new messages while you're at the bottom. If you scroll up, new messages leave you where you are. Scrolling back down or sending a message starts following again.
 - Stays at the bottom through bursts, a taller message box, the reply bar, screen resizes and late-loading rank badges.
 
+**Profile page and settings**
+- Your own profile is a full page (photo, status, custom status, bio, Last.fm, and a preview of how others see you), with a **settings** tab next to it and **sign out** in the same menu.
+- Settings: press enter to send, compact messages, show member list, starfield background, reply notifications, accent colour, message text size, clock format, calm mode, spell check, blur images, popup sound, reset panel sizes, reset all. Shortcuts: Ctrl/Cmd+comma, `/`, Ctrl/Cmd+Enter. A jump to latest button shows when scrolled up. Saved per device (localStorage `zchat_prefs`).
+- Other people's profiles are still a popup card. Clicking your own name in chat shows your card with an **edit profile** button.
+
+**Coins, quests, shop**
+- `wallets/{uid}`: coins, day, ts, room, last, msgs, replies, images, polls, claimed, owned. 2 coins per channel message at most every 15s (not DMs). Daily quests reset at midnight UTC: chat 10 (30), reply 3 (20), image (15), poll (15). Shop: frost 100, gold 150, double 200, nebula 300; glow and banners are free. Also: ember ring 150, rose bloom 150, eclipse 250, aurora 350; nameplates (`users/{uid}.plate`, shown in the member list): starlight 100, nebula 200, aurora 300, ember 200, gold 250, comet 350.
+- Numbers live in both `index.html` (`QUESTS`, `SHOP`) and the rules.
+
+- Shop and quests are separate views, listed in the direct messages sidebar. Owners add and remove quests on the quests view (`quests/{id}`: label, type, goal, pay; daily) and give or take coins from a profile card.
+
+**Cosmetics**
+- Banner: `banners/{uid}` = {img}, 600x200 jpeg, max 60,000 characters, read only when a card or your profile page opens (cached until sign out or reload). Decoration: `users/{uid}.deco`, one of glow, gold, nebula, frost, double (list is in the page and the rules).
+
+**Polls**
+- Bar-chart button by the composer, in channels and DMs. 2 to 6 options, one vote each, click again to remove. Stored on the message (`text` = question, `poll` = options, `votes` = {uid: index}).
+
+**Cleanup and usage**
+- Channel messages older than `MSG_DAYS` (7) are deleted by members' browsers, at most once a day per browser, 200 per channel per run. DMs are never touched. The rules use the same 7 days.
+- To use less Firebase: local cache (stays on the device after sign out), 50 messages loaded, slower heartbeat, typing and read receipts.
+
 **Profiles**
 - Avatar (cropped square, resized to 128px, stored in the user doc), bio (160 characters), status (online, idle, do not disturb, invisible), custom status (40 characters), Last.fm username.
 
 **Presence and sidebar**
-- Heartbeat doc in `presence/{uid}` every 40s. Online means a heartbeat under 110s old. Idle after 5 minutes of inactivity or a hidden tab.
+- Heartbeat doc in `presence/{uid}` every 120s. Online means a heartbeat under 290s old. Idle after 5 minutes of inactivity or a hidden tab.
 - Online sidebar grouped by rank, then offline. A drawer on screens under 1000px wide.
 
 **Ranks**
@@ -103,7 +133,7 @@ If you add a Last.fm API key to `index.html`, paste it again into each new versi
 - Each viewer's browser asks Last.fm directly (`user.getrecenttracks`, needs only the API key). Shows in the online sidebar and on profile cards. Hidden for offline and invisible members.
 
 **Reply notifications**
-- Away from the tab: unread count in the title, plus a browser alert if turned on in your profile (off during do not disturb).
+- Away from the tab: unread count in the title, plus a browser alert if turned on in settings (off during do not disturb).
 - Scrolled up reading: an in-chat popup.
 - The chat tab must stay open, since there's no push when it's fully closed. Android system alerts don't work in the single-file version.
 
@@ -167,7 +197,7 @@ The current rules file is the source of truth; this is what it does.
 
 ### Current `firestore.rules`
 
-Full file as of 2026-12-18 (with image support, voice channels and direct messages). Paste it into Firestore Database, Rules, and Publish. It replaces everything there. Rules contain no secrets.
+Full file as of 2026-12-22 (adds DM calls and read receipts). Paste it into Firestore Database, Rules, and Publish. It replaces everything there. Rules contain no secrets.
 
 ```
 rules_version = '2';
@@ -223,6 +253,33 @@ service cloud.firestore {
         && request.resource.data.at == request.time;
     }
 
+    function isMutedUser(id) {
+      let m = get(/databases/$(database)/documents/moderation/$(id)).data;
+      return m.get('muted', false) == true && (m.get('mutedUntil', null) == null || m.mutedUntil > request.time);
+    }
+    // public marker that leaves a muted or banned person out of member lists
+    match /hidden/{userId} {
+      allow read: if active();
+      allow create, update: if isOwner() && request.auth.uid != userId && !targetIsOwner(userId)
+        && request.resource.data.keys().hasOnly(['until']);
+      allow delete: if isOwner();
+    }
+
+    // which accounts have signed in on which browser
+    function onDevice(device) {
+      return exists(/databases/$(database)/documents/deviceLinks/$(request.auth.uid + '_' + device));
+    }
+    match /deviceLinks/{linkId} {
+      allow read: if isOwner() || (active() && onDevice(resource.data.device));
+      allow create, update: if active()
+        && request.resource.data.keys().hasOnly(['uid', 'device', 'name', 'ts'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.device is string && request.resource.data.device.size() == 32
+        && linkId == request.auth.uid + '_' + request.resource.data.device
+        && myName(request.resource.data.name)
+        && request.resource.data.ts == request.time;
+    }
+
     // ranks are edited only in the Firebase console
     match /ranks/{rank} {
       allow read: if active();
@@ -256,7 +313,12 @@ service cloud.firestore {
     function validProfileEdit() {
       let d = request.resource.data;
       let changed = d.diff(resource.data).affectedKeys();
-      return changed.hasOnly(['name', 'bio', 'statusText', 'status', 'photo', 'lastfm'])
+      return changed.hasOnly(['name', 'bio', 'statusText', 'status', 'photo', 'lastfm', 'lbz', 'deco', 'plate'])
+        && (!changed.hasAny(['deco']) || (d.deco in ['', 'glow']
+            || d.deco in get(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.owned))
+        && (!changed.hasAny(['plate']) || d.plate == ''
+            || (d.plate in ['p_star', 'p_nebula', 'p_aurora', 'p_ember', 'p_gold', 'p_comet']
+                && d.plate in get(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.owned))
         && (!changed.hasAny(['name']) || myName(d.name))
         && (!changed.hasAny(['bio']) || (d.bio is string && d.bio.size() <= 160))
         && (!changed.hasAny(['statusText']) || (d.statusText is string && d.statusText.size() <= 40))
@@ -264,8 +326,93 @@ service cloud.firestore {
         && (!changed.hasAny(['photo']) || !('photo' in d)
             || (d.photo is string && d.photo.size() <= 24000
                 && d.photo.matches('data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+')))
+        && (!changed.hasAny(['lbz']) || !('lbz' in d)
+            || (d.lbz is string && d.lbz.matches('[^/?#%]{1,64}')))
         && (!changed.hasAny(['lastfm']) || !('lastfm' in d)
             || (d.lastfm is string && d.lastfm.matches('[A-Za-z0-9_-]{2,15}')));
+    }
+
+    // ---- coins, quests and shop (keep the numbers in step with index.html) ----
+    function emptyWallet() {
+      return {'coins': 0, 'day': 0, 'ts': timestamp.date(2000, 1, 1), 'msgs': 0, 'replies': 0, 'images': 0, 'polls': 0, 'claimed': [], 'owned': []};
+    }
+    // 2 coins for a brand new channel message written in the same batch, at most every 15s
+    function earn(o) {
+      let d = request.resource.data;
+      let path = /databases/$(database)/documents/rooms/$(d.room)/messages/$(d.last);
+      let m = getAfter(path).data;
+      let same = o.day == d.day;
+      return d.keys().hasOnly(['coins', 'day', 'ts', 'room', 'last', 'msgs', 'replies', 'images', 'polls', 'claimed', 'owned'])
+        && !muted() && !exists(path) && m.uid == request.auth.uid
+        && d.ts == request.time && o.ts < request.time - duration.value(15, 's')
+        && d.day == int(request.time.toMillis() / 86400000)
+        && d.coins == o.coins + 2
+        && d.msgs == (same ? o.msgs : 0) + 1
+        && d.replies == (same ? o.replies : 0) + ('replyTo' in m ? 1 : 0)
+        && d.images == (same ? o.images : 0) + ('image' in m ? 1 : 0)
+        && d.polls == (same ? o.polls : 0) + ('poll' in m ? 1 : 0)
+        && d.claimed == (same ? o.claimed : [])
+        && d.owned == o.owned;
+    }
+    function customQuest(id) {
+      let c = get(/databases/$(database)/documents/quests/$(id)).data;
+      return [c.type, c.goal, c.pay];
+    }
+    function ownerNewWallet() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['coins', 'day', 'ts', 'msgs', 'replies', 'images', 'polls', 'claimed', 'owned'])
+        && d.coins is int && d.coins >= 0 && d.coins <= 100000 && d.day == 0 && d.ts == timestamp.date(1970, 1, 1)
+        && d.msgs == 0 && d.replies == 0 && d.images == 0 && d.polls == 0 && d.claimed == [] && d.owned == [];
+    }
+    // custom quests, added by owners
+    match /quests/{questId} {
+      allow read: if active();
+      allow delete: if isOwner();
+      allow create: if isOwner()
+        && request.resource.data.keys().hasOnly(['label', 'type', 'goal', 'pay'])
+        && request.resource.data.label is string && request.resource.data.label.size() <= 60
+        && request.resource.data.type in ['msgs', 'replies', 'images', 'polls']
+        && request.resource.data.goal is int && request.resource.data.goal >= 1 && request.resource.data.goal <= 500
+        && request.resource.data.pay is int && request.resource.data.pay >= 1 && request.resource.data.pay <= 10000;
+    }
+    function claim() {
+      let d = request.resource.data;
+      let o = resource.data;
+      let id = d.claimed[d.claimed.size() - 1];
+      let built = {'chat': ['msgs', 10, 30], 'reply': ['replies', 3, 20], 'image': ['images', 1, 15], 'poll': ['polls', 1, 15]};
+      let q = id in built ? built[id] : customQuest(id);
+      return d.diff(o).affectedKeys().hasOnly(['claimed', 'coins'])
+        && o.day == int(request.time.toMillis() / 86400000)
+        && !(id in o.claimed) && d.claimed == o.claimed.concat([id])
+        && o[q[0]] >= q[1] && d.coins == o.coins + q[2];
+    }
+    function buy() {
+      let d = request.resource.data;
+      let o = resource.data;
+      let item = d.owned[d.owned.size() - 1];
+      let price = {'frost': 100, 'gold': 150, 'double': 200, 'nebula': 300,
+        'ember': 150, 'rose': 150, 'eclipse': 250, 'aurora': 350, 'p_star': 100, 'p_nebula': 200, 'p_aurora': 300, 'p_ember': 200, 'p_gold': 250, 'p_comet': 350}[item];
+      return d.diff(o).affectedKeys().hasOnly(['owned', 'coins'])
+        && !(item in o.owned) && d.owned == o.owned.concat([item])
+        && d.coins == o.coins - price && d.coins >= 0;
+    }
+    match /wallets/{userId} {
+      allow read: if isMe(userId) || isOwner();
+      // owners can give or take coins
+      allow create: if isOwner() && ownerNewWallet();
+      allow update: if isOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['coins'])
+        && request.resource.data.coins is int && request.resource.data.coins >= 0;
+      allow create: if isMe(userId) && earn(emptyWallet());
+      allow update: if isMe(userId) && (earn(resource.data) || claim() || buy());
+    }
+
+    match /banners/{userId} {
+      allow read: if active();
+      allow create, update: if isMe(userId)
+        && request.resource.data.keys().hasOnly(['img'])
+        && request.resource.data.img is string && request.resource.data.img.size() <= 60000
+        && request.resource.data.img.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+');
+      allow delete: if isMe(userId) || isOwner();
     }
 
     match /presence/{userId} {
@@ -281,13 +428,19 @@ service cloud.firestore {
     match /rooms/{room}/messages/{messageId} {
       allow read: if active();
       allow create: if active() && !muted() && validMsg();
-      allow delete: if active() && canI('canDelete');
+      allow update: if active() && !muted() && validVote();
+      // anyone may clear channel messages older than 7 days (keep in step with MSG_DAYS in index.html)
+      allow delete: if active() && (resource.data.ts < request.time - duration.value(7, 'd')
+        || canI('canDelete')
+        || (isOwner() && !targetIsOwner(resource.data.uid)
+            && exists(/databases/$(database)/documents/moderation/$(resource.data.uid))
+            && (isBanned(resource.data.uid) || isMutedUser(resource.data.uid))));
     }
 
     // the checks every chat message must pass, in channels and in direct messages
     function validMsg() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['text', 'name', 'uid', 'ts', 'replyTo', 'image'])
+      return d.keys().hasOnly(['text', 'name', 'uid', 'ts', 'replyTo', 'image', 'poll', 'votes'])
         && d.uid == request.auth.uid
         && myName(d.name)
         && d.text is string
@@ -296,7 +449,24 @@ service cloud.firestore {
         && (d.text.size() > 0 || 'image' in d)
         && d.ts == request.time
         && (!('image' in d) || validImage(d.image))
-        && (!('replyTo' in d) || validReply(d.replyTo));
+        && (!('replyTo' in d) || validReply(d.replyTo))
+        && (('poll' in d) ? validPoll(d) : !('votes' in d));
+    }
+
+    function validOpt(p, i) { return p.size() <= i || (p[i] is string && p[i].size() <= 80); }
+    function validPoll(d) {
+      let p = d.poll;
+      return p is list && p.size() >= 2 && p.size() <= 6 && d.votes == {}
+        && validOpt(p, 0) && validOpt(p, 1) && validOpt(p, 2) && validOpt(p, 3) && validOpt(p, 4) && validOpt(p, 5);
+    }
+    // a vote may only add, change or remove your own entry
+    function validVote() {
+      let v = request.resource.data.get('votes', {});
+      return 'poll' in resource.data
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
+        && v.diff(resource.data.votes).affectedKeys().hasOnly([request.auth.uid])
+        && (!(request.auth.uid in v) || (v[request.auth.uid] is int
+            && v[request.auth.uid] >= 0 && v[request.auth.uid] < resource.data.poll.size()));
     }
 
     // chat images are resized in the page and stored as a jpeg data URL (keep in step with IMG_MAX in index.html)
@@ -347,6 +517,16 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid == userId;
     }
 
+    match /rooms/{room}/reads/{userId} {
+      allow read: if active();
+      allow create, update: if isMe(userId) && validRead();
+    }
+    function validRead() {
+      return request.resource.data.keys().hasOnly(['name', 'ts'])
+        && myName(request.resource.data.name)
+        && request.resource.data.ts == request.time;
+    }
+
     // ---- direct messages ----
     // A conversation id is the two user ids, sorted and joined with "_". dms/{pair} says who is in it and who spoke last
     // (for the unread dot). The messages and typing markers live under it. Only the two people in it can read or write
@@ -367,6 +547,7 @@ service cloud.firestore {
     match /dms/{pair}/messages/{messageId} {
       allow read: if inDm(pair);
       allow create: if inDm(pair) && !muted() && validMsg();
+      allow update: if inDm(pair) && !muted() && validVote();
       // you can delete your own dm messages, nobody else's
       allow delete: if inDm(pair) && resource.data.uid == request.auth.uid;
     }
@@ -377,6 +558,51 @@ service cloud.firestore {
         && myName(request.resource.data.name)
         && request.resource.data.ts == request.time;
       allow delete: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /dms/{pair}/reads/{userId} {
+      allow read: if inDm(pair);
+      allow create, update: if inDm(pair) && isMe(userId) && validRead();
+    }
+
+    // ---- dm calls ----
+    // calls/{callee} is the ring and state of a call to that person
+    function validRing(callee) {
+      let d = request.resource.data;
+      return active() && !muted() && request.auth.uid != callee
+        && d.keys().hasOnly(['from', 'name', 'status', 'ts'])
+        && d.from == request.auth.uid
+        && myName(d.name)
+        && d.status == 'ringing'
+        && d.ts == request.time;
+    }
+    function inCall(callee, a, b) {
+      let caller = get(/databases/$(database)/documents/calls/$(callee)).data.from;
+      return (a == callee && b == caller) || (a == caller && b == callee);
+    }
+    match /calls/{callee} {
+      // a missing doc must be readable, so the caller can tell the call was declined
+      allow get: if active() && (request.auth.uid == callee || resource == null || resource.data.from == request.auth.uid);
+      allow create: if validRing(callee);
+      // a call left behind (no update for 90s) can be replaced
+      allow update: if validRing(callee) && resource.data.ts < request.time - duration.value(90, 's');
+      // the person being called answers and keeps the call alive
+      allow update: if isMe(callee)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'ts'])
+        && request.resource.data.status == 'active'
+        && request.resource.data.ts == request.time;
+      allow delete: if signedIn() && (request.auth.uid == callee || resource.data.from == request.auth.uid);
+    }
+    match /calls/{callee}/signals/{sigId} {
+      allow read: if active() && resource.data.to == request.auth.uid;
+      allow create: if active() && !muted()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'type', 'data', 'ts'])
+        && request.resource.data.from == request.auth.uid
+        && inCall(callee, request.auth.uid, request.resource.data.to)
+        && request.resource.data.type in ['offer', 'answer', 'ice']
+        && request.resource.data.data is string && request.resource.data.data.size() <= 20000
+        && request.resource.data.ts == request.time;
+      allow delete: if active() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
     }
   }
 }
@@ -438,6 +664,7 @@ When anything else goes wrong, open the browser console (F12) and look at the re
 
 ## A11. Open issues
 
+- **DM calls and read receipts:** rules added 2026-12-22 but not yet published or tested. Publish `firestore.rules`, then test with two accounts.
 - **Rank change `permission-denied`:** cause still undiagnosed. Check that the target rank has a document in `ranks`, and that your owner rank has `canManage` and a `level` higher than both the person's current rank and the new one. If it continues, send a screenshot of `ranks` → `owner` and of the target's `users` doc.
 - **Owner tools not showing for `zahru`:** never resolved. Likeliest cause is that the live site isn't serving the newest `index.html`. View the live page source (Ctrl+U) and search for `id="modBox"`. Open a regular member's profile (not your own or another owner's) and scroll to the bottom of the card; the scrollbar is hidden.
 - **Not tested in real Firebase:** my tests used simulated Firebase and Last.fm, and the rules were never run in the Firebase emulator. Verify with test accounts: mute, ban, unban, rank changes, delete, bio saving, reply notifications.
@@ -446,15 +673,15 @@ When anything else goes wrong, open the browser console (F12) and look at the re
 
 ## A12. Known limits
 
-- Online status uses heartbeats, so a closed browser shows offline after about 2 minutes. Typing entries expire after about 12 seconds. Both compare against the viewer's clock, with a skew correction.
+- Online status uses heartbeats, so a closed browser shows offline after about 5 minutes. Typing entries expire after about 12 seconds. Both compare against the viewer's clock, with a skew correction.
 - Voice is a peer to peer mesh: each person uploads their audio once per other person, so keep channels small (8 max in the page). Without a TURN server, people behind strict firewalls or some mobile networks can't connect. There is no speaking indicator, recording or screen share yet.
 - Maintenance mode is a switch in the page, not in the database. It stops the page from signing anyone in, but it can't stop someone with an older cached copy of the page, or a modified page, from talking to Firebase. A server-side switch would need a flag document that the rules check.
 - DMs are private from other members and from owners in the app, but they are not end-to-end encrypted (they sit in Firestore like everything else). There is no block button and no DM search yet.
 - Channel names and lists are set in the page code, not in the database. Text channel ids are not checked by the rules, so a modified page could post in an id you never listed.
-- Chat images live inside message documents (Firestore's limit is 1 MB per document), so every client downloads every image in the last 100 messages. Fine for a small room; for heavy use move images to Firebase Storage (paid plan).
+- Chat images live inside message documents (Firestore's limit is 1 MB per document), so every client downloads every image in the last 50 messages. Fine for a small room; for heavy use move images to Firebase Storage (paid plan).
 - Every client downloads every profile photo (under 24 KB each). Fine for a small community; at thousands of users move photos to Firebase Storage (paid plan).
 - No password recovery. Usernames map to made-up internal addresses, so there's no email to send a reset to.
-- Only the latest 100 messages load. Replying to or jumping to anything older shows a "too far back" notice.
+- Only the latest 50 messages load. Replying to or jumping to anything older shows a "too far back" notice.
 - Bans apply to one account, not a person, so someone can make a new account while sign-ups are open.
 - A banned user's old messages stay, but their profile is deleted. Their sign-in record also stays (it needs the Firebase console or an Admin SDK function to remove), which is what makes the banned screen work. Muted users can still edit their profile.
 - Last.fm is queried from each viewer's browser, so many active members could be slow or hit Last.fm's request limits. It only displays activity; it doesn't scrobble or verify ownership of the username.
@@ -630,6 +857,22 @@ Newest first.
 
 | Date | Project | What changed |
 |---|---|---|
+| 2026-12-22 | zahru chat | Songs refresh about every 15 to 20 s, including the profile preview; added the design-language CSS fixes. Only `index.html` changed. |
+| 2026-12-22 | zahru chat | ListenBrainz now playing (`users/{uid}.lbz`, no key; used before Last.fm). `index.html` and rules changed. Not tested live. Last.fm API keys now need Last.fm Pro. |
+| 2026-12-22 | zahru chat | Profile preview moved to a sticky right column (below the form under 960 px). Only `index.html` changed. |
+| 2026-12-22 | zahru chat | Avatar overlaps the banner; profile editor has a live card and member list preview. Decoration and nameplate now apply on save profile. Only `index.html` changed. Syntax checked only. |
+| 2026-12-22 | zahru chat | Four new avatar decorations, six nameplates, shop previews; member list now refreshes when a decoration changes. `index.html` and rules changed. Not tested in real Firebase. |
+| 2026-12-22 | zahru chat | More settings (accent, text size, clock, calm mode, spell check, blur images, popup sound, resets), keyboard shortcuts, jump to latest button. Only `index.html` changed; no rules change. Syntax checked only. |
+| 2026-12-22 | zahru chat | UI fixes: styled the shop, quest, add quest, banner, give coins buttons and decoration picker; give coins box no longer clipped; poll button aligned; no box outline in the message field; narrow phone header, message bar and call box; solid side panels on phones. Only `index.html` changed. Checked against a stand-in Firebase. |
+| 2026-12-22 | zahru chat | Heavy animations everywhere, keeping the low-end, reduce-motion and hidden-tab savings. Only `index.html` changed; no rules change. Checked in a local browser without Firebase. |
+| 2026-12-22 | zahru chat | Separate shop and quests views in the direct messages section; owner quests and coin grants. Rules and `index.html` changed. Not tested in real Firebase. |
+| 2026-12-22 | zahru chat | Coins, daily quests and a decoration shop. Rules and `index.html` changed. Not tested in real Firebase. |
+| 2026-12-22 | zahru chat | Profile banners and avatar decorations. Rules and `index.html` changed. Not tested in real Firebase. |
+| 2026-12-22 | zahru chat | Polls, 7-day cleanup of channel messages (not DMs), lower Firebase usage. Rules and `index.html` changed. Not tested in real Firebase. |
+| 2026-12-22 | zahru chat | Ban and mute now delete the member's channel messages (not DMs) and hide them from member lists (`hidden/{uid}`); muted list with unmute in the members panel. Alt detection by browser (`deviceLinks/{uid}_{device}`): your own profile page lists accounts used on this device, owners see possible alts on profile cards. Rules changed. Not tested in real Firebase. |
+| 2026-12-22 | zahru chat | Bug fixes: added rules for DM calls and read receipts; message order after deletes; mute and ban now end voice and calls; failed sends keep the draft; attached image no longer carries to another chat; ban cancel and double answer fixed. Rules and `index.html` both changed. Not tested in real Firebase. |
+| 2026-12-22 | zahru chat | Your profile is now its own page, separate from the popup card, with a new settings tab (enter to send, compact messages, member list, starfield, reply notifications) and a gear button next to your name. Only `index.html` changed; no rules change. Checked in a simulated Firebase. |
+| 2026-12-22 | zahru chat | Discord-style layout keeping the black starry look: left rail, channel column with user panel, top bar, flat left-aligned messages with times, toggleable member list. Direct messages moved to their own section, separate from channels. Only `index.html` changed; no rules change. Checked in a simulated Firebase, not the real one. |
 | 2026-12-18 | zahru chat | Direct messages (`dms/{pair}` with messages and typing, unread dots, profile "send a message" button, popup for DMs in other chats). Announcements popup that opens on every page load, plus a megaphone button in the header. Maintenance mode switch that blocks sign-in without deleting saved logins. Both settings live in the `window.ZC` block at the top of `index.html`. Rules: `dms/...` added, `validMsg()` shared by channels and DMs. |
 | 2026-12-19 | zahru chat | Ban now deletes the member's profile and presence (they vanish from all lists) while keeping the sign-in record so the banned screen shows. Banned list with unban in the members panel. Online list shows all members grouped by rank, offline dimmed. Rules: owner delete of banned users/presence, `name` on moderation. |
 | 2026-12-18 | zahru chat | Emoji and glyph icons replaced with flat inline SVG line icons (the `IC` table near the top of the script). |
