@@ -1,0 +1,2874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<!-- Safari "web wrapper": these make the site install to the home screen and run fullscreen
+     in Safari's built-in web app shell (no browser chrome, own task-switcher entry). -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="zahru chat">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>zahru chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600&display=swap">
+<style>
+:root{
+  --bg:#000; --fg:#eceeff; --dim:#7b80a6; --acc:#8fa0ff; --acc2:#c79bff;
+  --line:rgba(255,255,255,.09); --glass:rgba(255,255,255,.045);
+  --lw:232px;--rw:248px;--vh:210px;
+  --spring:cubic-bezier(.2,.9,.3,1.25); --ease:cubic-bezier(.22,.8,.26,1);
+}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#000;color:var(--fg);font:15.5px/1.5 "Outfit","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow:hidden}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+.app{position:relative;z-index:1;height:100%;max-width:760px;margin:0 auto;display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top,0px) + 8px) 12px calc(env(safe-area-inset-bottom,0px) + 12px)}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 6px 14px}
+header h1{font-size:19px;font-weight:600;letter-spacing:.02em}
+header span{font-size:13px;color:var(--dim);display:flex;align-items:center;gap:8px}
+.dot{width:7px;height:7px;border-radius:50%;background:#555;transition:background .4s,box-shadow .4s}
+.live .dot{background:#6dffb0;box-shadow:0 0 10px #6dffb0;animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+#feed{flex:1;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px;padding:4px 4px 10px;scrollbar-width:none;
+  mask-image:linear-gradient(transparent,#000 28px)}
+#feed::-webkit-scrollbar{display:none}
+.msg{max-width:78%;align-self:flex-start;transform-origin:0 100%;--r:-2.5deg;animation:msgin .5s var(--spring) backwards}
+.msg.me{align-self:flex-end;transform-origin:100% 100%;--r:2.5deg}
+@keyframes in{from{opacity:0;transform:translateY(18px) scale(.9)}to{opacity:1;transform:none}}
+.who{font-size:12px;color:var(--dim);margin:6px 12px 3px}
+.msg.me .who{text-align:right}
+.bub{min-width:0;padding:9px 14px;border-radius:18px 18px 18px 6px;background:rgba(14,14,22,.82);border:1px solid var(--line);
+  overflow-wrap:anywhere;white-space:pre-wrap}
+.msg.me .bub{border-radius:18px 18px 6px 18px;background:linear-gradient(135deg,rgba(143,160,255,.24),rgba(199,155,255,.16)),#090912;border-color:rgba(160,175,255,.3)}
+.empty{margin:auto;color:var(--dim);text-align:center;animation:in .8s var(--ease) both,bob 4.5s ease-in-out .8s infinite}
+form.bar{display:flex;gap:10px;align-items:flex-end;padding:8px;border-radius:26px;background:rgba(0,0,0,.72);border:1px solid var(--line);
+  transition:border-color .35s,box-shadow .35s}
+form.bar:focus-within{border-color:rgba(143,160,255,.55);box-shadow:0 0 0 4px rgba(143,160,255,.08),0 0 40px rgba(143,160,255,.12)}
+textarea{flex:1;resize:none;max-height:140px;background:none;border:0;outline:0;color:var(--fg);font:inherit;padding:8px 6px 8px 12px}
+textarea::placeholder{color:#555a7c}
+button{font:inherit;cursor:pointer;border:0;color:#000;font-weight:600}
+#send{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;
+  transition:transform .25s var(--spring),opacity .25s,filter .25s}
+#send:hover{transform:scale(1.08);filter:brightness(1.15)}
+#send:active{transform:scale(.88)}
+#send:disabled{opacity:.3;transform:none;cursor:default}
+#send svg{width:19px;height:19px;transition:transform .35s var(--spring)}
+#send.go svg{transform:translate(26px,-26px) scale(.4);opacity:0}
+#gate{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(0,0,0,.95);
+  transition:opacity .6s var(--ease),visibility .6s,transform .8s var(--ease)}
+#gate.off{opacity:0;visibility:hidden;transform:scale(1.08)}
+#gate form{width:min(340px,86vw);text-align:center;display:flex;flex-direction:column;gap:14px}
+#gate h2{font-size:26px;font-weight:600}
+#gate p{color:var(--dim);font-size:14px}
+#gate input{background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:13px 16px;color:var(--fg);font:inherit;text-align:center;outline:0;transition:border-color .3s,box-shadow .3s}
+#gate input:focus{border-color:rgba(143,160,255,.6);box-shadow:0 0 30px rgba(143,160,255,.15)}
+#gate .submit{padding:13px;border-radius:14px;background:linear-gradient(135deg,var(--acc),var(--acc2));transition:transform .25s var(--spring),opacity .25s}
+#gate .submit:active{transform:scale(.96)}
+#gate .submit:disabled{opacity:.5}
+.tabs{display:grid;grid-template-columns:1fr 1fr;position:relative;padding:4px;border-radius:14px;background:var(--glass);border:1px solid var(--line)}
+.tabs button{background:none;color:var(--dim);padding:9px;border-radius:10px;position:relative;z-index:1;transition:color .3s}
+.tabs button.on{color:#000}
+.tabs i{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:10px;background:linear-gradient(135deg,var(--acc),var(--acc2));transition:transform .45s var(--spring)}
+.tabs.up i{transform:translateX(100%)}
+#authErr{min-height:20px;font-size:13px;color:#ff9aa8}
+@keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+#authForm.shake{animation:shake .4s}
+#out,#mem{background:none;color:var(--dim);font-weight:400;font-size:13px;padding:4px 8px;border-radius:8px;transition:color .25s}
+#out:hover,#mem:hover{color:var(--fg)}
+#mem[hidden]{display:none}
+#note{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:6;max-width:90vw;padding:10px 16px;border-radius:12px;background:#1a0b0b;border:1px solid #5a2a2a;color:#ffb0b0;font-size:13px;display:none}
+/* ---- more present motion ---- */
+#sky{animation:skyin 1.8s var(--ease) both}
+@keyframes skyin{from{opacity:0;transform:scale(1.18)}to{opacity:1;transform:none}}
+header{animation:drop .9s var(--ease) .15s both}
+form.bar{animation:rise 1s var(--spring) .3s both}
+@keyframes drop{from{opacity:0;transform:translateY(-22px)}to{opacity:1;transform:none}}
+@keyframes rise{from{opacity:0;transform:translateY(40px) scale(.95)}to{opacity:1;transform:none}}
+@keyframes msgin{0%{opacity:0;transform:translateY(26px) scale(.88) rotate(var(--r))}100%{opacity:1;transform:none}}
+@keyframes glow{from{opacity:1}to{opacity:0}}
+@keyframes bob{50%{transform:translateY(-7px)}}
+.bub{position:relative;transition:transform .3s var(--ease),border-color .3s}
+.msg.fx .bub::after{content:"";position:absolute;inset:-1px;border-radius:inherit;box-shadow:0 0 26px rgba(143,160,255,.55);opacity:0;pointer-events:none;animation:glow .9s ease-out}
+.bub:hover{transform:translateY(-2px) scale(1.02);border-color:rgba(255,255,255,.24)}
+#send:hover{box-shadow:0 0 30px rgba(143,160,255,.6)}
+#gate form>*{animation:in .8s var(--ease) both}
+#gate form>:nth-child(1){animation-delay:.1s}#gate form>:nth-child(2){animation-delay:.22s}
+#gate form>:nth-child(3){animation-delay:.34s}#gate form>:nth-child(4){animation-delay:.46s}
+#gate form>:nth-child(5){animation-delay:.58s}#gate form>:nth-child(6){animation-delay:.7s}#gate form>:nth-child(7){animation-delay:.82s}
+/* ---- ranks ---- */
+.rk{display:inline-block;margin-left:7px;padding:1px 8px;border:1px solid;border-radius:99px;font-size:10.5px;letter-spacing:.05em;text-transform:lowercase;text-shadow:0 0 10px currentColor}
+.rk[hidden],.del[hidden]{display:none}
+.msg.rkd .bub{border-color:color-mix(in srgb,var(--rk) 55%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--rk) 17%,transparent),var(--glass)),#090912}
+.del{background:none;color:var(--dim);font-weight:400;font-size:17px;line-height:1;padding:0 5px;margin-left:0;transition:color .2s,transform .25s var(--spring)}
+.tools{display:flex;align-items:center;flex:none;opacity:0;transition:opacity .2s}
+.msg:hover .tools,.tools:focus-within{opacity:1}
+.del:hover{color:#ff7a8c;transform:scale(1.25)}
+@media (hover:none){.tools{opacity:.6}}
+.msg.out{animation:msgout .35s var(--ease) forwards;pointer-events:none}
+@keyframes msgout{to{opacity:0;transform:scale(.8) translateY(-8px)}}
+/* ---- members panel ---- */
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(380px,100vw);z-index:4;display:flex;flex-direction:column;gap:12px;
+  padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 16px);
+  background:rgba(0,0,0,.93);border-left:1px solid var(--line);
+  transform:translateX(105%);visibility:hidden;transition:transform .6s var(--spring),visibility .6s}
+#panel.open{transform:none;visibility:visible}
+.ph{display:flex;align-items:center;justify-content:space-between}
+.ph h3{font-size:18px;font-weight:600}
+#pclose{background:none;color:var(--dim);font-size:26px;line-height:1;font-weight:400;padding:0 8px;border-radius:8px;transition:color .2s,transform .3s var(--spring)}
+#pclose:hover{color:var(--fg);transform:rotate(90deg)}
+#pq{background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:10px 14px;color:var(--fg);font:inherit;outline:0;transition:border-color .3s}
+#pq:focus{border-color:rgba(143,160,255,.55)}
+#plist{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;scrollbar-width:none}
+#plist::-webkit-scrollbar{display:none}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:14px;background:var(--glass);border:1px solid var(--line)}
+.fresh .row{animation:in .55s var(--spring) both}
+.pn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row select{background:#000;color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font:inherit;outline:0;transition:border-color .25s}
+.row select:focus{border-color:rgba(143,160,255,.6)}
+.row .rk{margin-left:0;flex:none}
+.none{color:var(--dim);text-align:center;padding:18px 0}
+/* ---- zahru chat identity, avatars, typing, profile ---- */
+body,button,select,option{text-transform:lowercase}
+input,textarea,.bub{text-transform:none}
+[hidden]{display:none!important}
+header{margin:6px 0 12px;padding:8px 10px 8px 16px;border-radius:22px;background:rgba(10,10,18,.78);border:1px solid var(--line);}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:24px;height:24px;flex:none;filter:drop-shadow(0 0 8px rgba(143,160,255,.7));animation:twinkle 5s ease-in-out infinite}
+@keyframes twinkle{50%{transform:scale(.8) rotate(45deg);opacity:.75}}
+header h1{background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.05em}
+.hero{display:flex;flex-direction:column;align-items:center;gap:6px}
+.hero .logo{width:54px;height:54px;margin-bottom:6px}
+.hero h2{font-size:30px;background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.04em}
+.av{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:600;color:#000;border:1px solid rgba(255,255,255,.2);
+  background:linear-gradient(135deg,hsl(var(--h,230) 80% 72%),hsl(calc(var(--h,230) + 50) 75% 64%));background-size:cover;background-position:center}
+#me{padding:0;transition:transform .3s var(--spring),box-shadow .3s}
+#me:hover{transform:scale(1.1);box-shadow:0 0 18px rgba(143,160,255,.55)}
+.msg{display:flex;align-items:flex-end;gap:8px}
+.msg.me{flex-direction:row-reverse}
+.msg .av{width:30px;height:30px;font-size:13px;margin-bottom:2px}
+.msg .body{min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+.msg.me .body{align-items:flex-end}
+.msg.cont{margin-top:-4px}
+.msg.cont .who{display:none}
+.rr{font-size:11px;color:var(--dim);margin:3px 12px 0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;animation:rrin .3s var(--ease)}
+.rr[hidden]{display:none}
+.msg.hasrr .av{margin-bottom:22px}
+@keyframes rrin{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+.msg.stack .av{visibility:hidden}
+#typing{display:flex;align-items:center;gap:8px;height:24px;opacity:0;overflow:hidden;padding:0 16px;color:var(--dim);font-size:12.5px;transition:opacity .25s}
+#typing.on{opacity:1}
+.dots{display:inline-flex;align-items:center;gap:3px}
+.dots i{width:5px;height:5px;border-radius:50%;background:var(--acc);animation:hop 1.1s ease-in-out infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes hop{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-4px);opacity:1}}
+#prof{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(0,0,0,.8);opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
+#prof.open{opacity:1;visibility:visible}
+#prof .card{position:relative;width:min(340px,90vw);max-height:calc(100dvh - 32px);overflow-y:auto;scrollbar-width:none;padding:28px 24px 20px;border-radius:26px;background:rgba(8,8,14,.9);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;transform:translateY(26px) scale(.93);transition:transform .6s var(--spring)}
+#prof.open .card{transform:none}
+.av.big{width:104px;height:104px;font-size:42px;box-shadow:0 0 40px rgba(143,160,255,.25)}
+#profClose{position:absolute;top:10px;right:12px;background:none;color:var(--dim);font-size:24px;font-weight:400;line-height:1}
+#profName{font-size:19px;font-weight:600}
+.acts{display:flex;gap:10px}
+#pickBtn,#saveProf{padding:10px 18px;border-radius:12px;background:linear-gradient(135deg,var(--acc),var(--acc2));transition:transform .25s var(--spring)}
+#pickBtn:active,#saveProf:active{transform:scale(.94)}
+.ghost{background:none;color:var(--dim);font-weight:400;padding:10px 12px;border-radius:12px}
+.ghost:hover{color:var(--fg)}
+#profErr{min-height:18px;font-size:13px;color:#ff9aa8}
+.pl{display:flex;align-items:center;gap:10px;min-width:0}
+@media(max-width:520px){#statusTxt{display:none}}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* ---- replies ---- */
+.bl{display:flex;align-items:center;gap:2px;max-width:100%}
+.msg.me .bl{flex-direction:row-reverse}
+.rp{background:none;color:var(--dim);font-weight:400;font-size:16px;line-height:1;padding:2px 5px;border-radius:8px;transition:color .2s}
+.rp:hover{color:var(--acc)}
+.rq{display:block;width:100%;text-align:left;background:rgba(255,255,255,.06);border:0;border-left:2px solid var(--acc);border-radius:8px;padding:4px 9px;margin:0 0 6px;color:var(--dim);font-weight:400;font-size:12.5px;line-height:1.35;white-space:normal}
+.rq b{display:block;color:var(--acc);font-weight:600;font-size:12px}
+.rq span{display:block;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:none}
+.msg.mention .bub{border-color:rgba(143,160,255,.55)}
+.msg.flash .bub{border-color:var(--acc);box-shadow:0 0 0 2px rgba(143,160,255,.25)}
+.msg .av,.nm{cursor:pointer}
+#replyBar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 6px 6px;padding:6px 8px 6px 14px;border-radius:16px;background:rgba(12,12,20,.88);border:1px solid var(--line);font-size:12.5px;color:var(--dim)}
+#replyBar .ri{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#replyBar b{color:var(--acc);font-weight:600}
+#rpText{text-transform:none}
+#rpX{background:none;color:var(--dim);font-size:20px;font-weight:400;line-height:1;padding:0 6px}
+#rpX:hover{color:var(--fg)}
+/* ---- online sidebar: one section per rank ---- */
+#side{position:fixed;top:0;right:0;bottom:0;width:var(--rw);z-index:3;display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:none;
+  padding:calc(env(safe-area-inset-top,0px) + 14px) 10px calc(env(safe-area-inset-bottom,0px) + 14px);background:rgba(4,4,9,.9);border-left:1px solid var(--line)}
+#side::-webkit-scrollbar{display:none}
+.sh{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 6px}
+.sh h3{font-size:14px;font-weight:600;color:var(--dim)}
+#sclose{display:none;background:none;color:var(--dim);font-size:24px;font-weight:400;line-height:1;padding:0 6px}
+.sg{margin-top:12px}
+.sg h4{padding:0 8px 4px;font-size:12px;font-weight:600;color:var(--dim)}
+.mrow{display:flex;align-items:center;gap:10px;width:100%;padding:5px 8px;border-radius:10px;background:none;color:var(--fg);font-weight:400;text-align:left;transition:background .2s}
+.mrow:hover{background:var(--glass)}
+.mrow.off{opacity:.45}
+.mrow .tx{min-width:0;display:flex;flex-direction:column}
+.mrow .nn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.mrow .st{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--dim);text-transform:none}
+.avw{position:relative;flex:none;display:grid}
+.sd{position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;border-radius:50%;border:2px solid #05050a;background:#555a7c}
+.sd[data-s=online]{background:#6dffb0}.sd[data-s=idle]{background:#ffd27a}.sd[data-s=dnd]{background:#ff7a8c}
+#sbtn{background:none;color:var(--dim);font-weight:400;font-size:13px;padding:4px 8px;border-radius:8px;transition:color .25s}
+#sbtn:hover{color:var(--fg)}
+#sbtn b{font-weight:600;color:#6dffb0}
+@media(min-width:1000px){body{padding-right:var(--rw);padding-left:var(--lw)}#sbtn{display:none}}
+@media(max-width:999px){
+  #side{width:min(300px,86vw);z-index:4;transform:translateX(105%);visibility:hidden;transition:transform .35s var(--ease),visibility .35s}
+  #side.open{transform:none;visibility:visible}
+  #sclose{display:block}
+}
+/* ---- profile card ---- */
+#prof .card{gap:10px}
+.avw.big{width:104px;height:104px}
+.avw.big .sd{width:20px;height:20px;border-width:3px;right:3px;bottom:3px}
+#profRank{margin-left:0}
+#profLine{font-size:13px;color:var(--dim)}
+.pst{font-size:13px;color:var(--fg);text-transform:none;overflow-wrap:anywhere}
+.pbox{width:100%;text-align:left;padding:10px 12px;border-radius:14px;background:var(--glass);border:1px solid var(--line)}
+.pbox h5{font-size:11px;font-weight:600;color:var(--dim);margin-bottom:3px}
+.pbox p{font-size:14px;overflow-wrap:anywhere}
+#profBio{white-space:pre-wrap;text-transform:none}
+.pbox p.dim{color:var(--dim)}
+#editBox{width:100%;display:flex;flex-direction:column;gap:8px;text-align:left}
+#editBox .acts{justify-content:center}
+#editBox label{font-size:11px;font-weight:600;color:var(--dim);margin-top:2px}
+#stSel,#stTxt,#bioIn,#lbIn,#fmIn{width:100%;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--fg);font:inherit;outline:0;transition:border-color .25s}
+#stSel{background:#000}
+#stSel:focus,#stTxt:focus,#bioIn:focus,#lbIn:focus,#fmIn:focus{border-color:rgba(143,160,255,.6)}
+#bioIn{flex:none;resize:none;max-height:none}
+#bioCt{align-self:flex-end;font-size:11px;color:var(--dim)}
+#saveProf{align-self:center;margin-top:2px}
+/* ---- last.fm ---- */
+#fmBox a{display:block;color:var(--fg);font-size:14px;text-decoration:none;overflow-wrap:anywhere}
+#fmBox a:hover{text-decoration:underline}
+#fmTrack{text-transform:none}
+#fmBox #fmUser{color:var(--dim);font-size:12.5px}
+.mrow .st.np{color:var(--acc)}
+/* ---- reply notifications ---- */
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 76px);transform:translateX(-50%);z-index:3;width:min(360px,92vw);text-align:left;padding:10px 14px;border-radius:14px;background:#11121f;border:1px solid var(--acc);color:var(--fg);font-weight:400;font-size:13px}
+#toast b{display:block;color:var(--acc)}
+#toast span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:none}
+#notifBtn{align-self:center}
+/* ---- ban and mute ---- */
+#banned{position:fixed;inset:0;z-index:7;display:grid;place-content:center;justify-items:center;gap:12px;padding:24px;text-align:center;background:#000}
+#banned p{color:var(--dim)}
+#modBox{width:100%;display:flex;flex-direction:column;gap:8px;text-align:left}
+#modBox .acts{flex-wrap:wrap;align-items:center;justify-content:center}
+#muteLen{background:#000;color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px;font:inherit}
+#modBox button{background:var(--glass);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:8px 14px}
+#modBox #banBtn{color:#ff9aa8;border-color:#5a2a35}
+/* ---- low-end mode: set automatically by the starfield when the device is slow ---- */
+.lowfx #feed{mask-image:none}
+.lowfx #sky,.lowfx .logo,.lowfx .empty,.lowfx .live .dot{animation:none}
+.lowfx .bub::after{display:none}
+.lowfx .bub:hover{transform:none}
+.lowfx .msg{animation-duration:.25s}
+.msg.still{animation:none}
+#gate{place-items:stretch;overflow-y:auto;padding:16px}
+#gate form{margin:auto}
+
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+/* ---- image support ---- */
+#plus{width:42px;height:42px;flex:none;border-radius:50%;background:var(--glass);border:1px solid var(--line);color:var(--fg);font-size:26px;font-weight:400;line-height:1;display:grid;place-items:center;transition:transform .35s var(--spring),border-color .25s,background .25s}
+#plus:hover{transform:rotate(90deg) scale(1.08);border-color:rgba(143,160,255,.6);background:rgba(143,160,255,.14)}
+#plus:active{transform:scale(.88)}
+#plus:disabled{opacity:.3;cursor:default;transform:none}
+#imgBar{display:flex;align-items:center;gap:10px;padding:6px 10px;margin-bottom:8px;border-radius:16px;background:rgba(0,0,0,.72);border:1px solid var(--line);animation:in .4s var(--spring) both}
+#imgBar[hidden]{display:none}
+#imgBar img{width:48px;height:48px;object-fit:cover;border-radius:10px}
+#imgBar span{flex:1;color:var(--dim);font-size:13px}
+#imgX{background:none;color:var(--dim);font-size:24px;line-height:1;font-weight:400;padding:0 8px;border-radius:8px}
+#imgX:hover{color:#ff7a8c}
+.pic{display:block;max-width:min(320px,100%);max-height:320px;border-radius:12px;cursor:zoom-in;object-fit:cover;margin:2px 0}
+.bub .pic+*{margin-top:6px}
+.bub:has(.pic){padding:6px}
+.bub .pic~span,.bub .pic~.cap{padding:0 8px}
+#lightbox{position:fixed;inset:0;z-index:30;display:none;place-items:center;background:rgba(0,0,0,.92);cursor:zoom-out;padding:16px}
+#lightbox.on{display:grid}
+#lightbox img{max-width:100%;max-height:100%;border-radius:12px}
+/* ---- channels + voice ---- */
+#chans{position:fixed;top:0;left:0;bottom:0;width:var(--lw);z-index:3;display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top,0px) + 14px) 10px calc(env(safe-area-inset-bottom,0px) + 10px);background:rgba(4,4,9,.9);border-right:1px solid var(--line)}
+#chclose{display:none;background:none;color:var(--dim);font-size:24px;font-weight:400;line-height:1;padding:0 6px}
+#chList{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none}
+#chList::-webkit-scrollbar{display:none}
+#chList h4{padding:12px 8px 4px;font-size:12px;font-weight:600;color:var(--dim)}
+.ch{display:flex;align-items:center;gap:6px;width:100%;padding:7px 10px;border-radius:10px;background:none;color:var(--dim);font-weight:400;text-align:left;transition:background .2s,color .2s}
+.ch:hover{background:var(--glass);color:var(--fg)}
+.ch.on{background:rgba(143,160,255,.16);color:var(--fg)}
+.ch small{margin-left:auto;color:var(--dim);font-size:11.5px}
+.vcm{display:flex;align-items:center;gap:6px;padding:2px 10px 2px 28px;font-size:13px;color:var(--dim);text-transform:none}
+.vcm i{width:7px;height:7px;border-radius:50%;background:#6dffb0;flex:none}
+.vcm.off i{background:#ff7a8c}
+.rs{position:absolute;z-index:6;touch-action:none;background:transparent;transition:background .2s}
+.rs:hover,.rs.drag{background:rgba(143,160,255,.35)}
+#chRs{top:0;bottom:0;right:-3px;width:6px;cursor:col-resize}
+#sideRs{top:0;bottom:0;width:6px;cursor:col-resize;position:fixed;z-index:4;left:calc(100vw - var(--rw))}
+#vcPanel{position:relative;flex:none;height:var(--vh);min-height:100px;display:flex;flex-direction:column;gap:6px;padding-top:10px;margin-top:6px;border-top:1px solid var(--line)}
+#vcPanel[hidden]{display:none}
+#vcRs{left:0;right:0;top:-3px;height:6px;cursor:row-resize}
+.vch{display:flex;flex-direction:column;padding:0 6px}
+.vch b{font-size:14px;color:#6dffb0;font-weight:600}
+.vch small{color:var(--dim);font-size:12px}
+#vcPeople{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none}
+#vcPeople::-webkit-scrollbar{display:none}
+.vp{display:flex;align-items:center;gap:8px;padding:4px 6px;font-size:13.5px;text-transform:none}
+.vp span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vp input[type=range]{width:64px;accent-color:#8fa0ff}
+.vcb{display:flex;gap:6px}
+.vcb button{flex:1;padding:8px 4px;border-radius:10px;background:var(--glass);border:1px solid var(--line);color:var(--fg);font-weight:400;font-size:13px;transition:background .2s}
+.vcb button:hover{background:rgba(143,160,255,.18)}
+.vcb button.bad{background:rgba(255,122,140,.2);border-color:rgba(255,122,140,.5)}
+#vcLeave{color:#ff9aa8}
+#chbtn{display:none;background:none;color:var(--fg);font-size:20px;font-weight:400;line-height:1;padding:2px 6px;border-radius:8px}
+#chName{font-size:13px;color:var(--dim);font-weight:400}
+@media(max-width:999px){
+  #chbtn{display:block}
+  #chans{width:min(300px,86vw);z-index:4;transform:translateX(-105%);visibility:hidden;transition:transform .35s var(--ease),visibility .35s}
+  #chans.open{transform:none;visibility:visible}
+  #chclose{display:block}
+  #chRs,#sideRs{display:none}
+}
+.ico{width:1.1em;height:1.1em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em;pointer-events:none}
+#plus .ico{width:20px;height:20px}
+#chbtn .ico{width:22px;height:22px}
+.rp .ico,.del .ico{width:1.15em;height:1.15em}
+.ch .ico{width:1.05em;height:1.05em}
+.vp small .ico{width:1.05em;height:1.05em;color:#ff7a8c}
+/* ---- announcements, maintenance, direct messages ---- */
+#annBtn{background:none;color:var(--dim);padding:4px 6px;border-radius:8px;line-height:1;transition:color .25s,transform .3s var(--spring)}
+#annBtn:hover{color:var(--fg);transform:scale(1.12)}
+#annBtn .ico{width:19px;height:19px}
+#ann{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.82);opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
+#ann.open{opacity:1;visibility:visible}
+#ann .card{position:relative;width:min(440px,100%);max-height:calc(100dvh - 32px);overflow-y:auto;scrollbar-width:none;padding:26px 22px 20px;border-radius:26px;background:rgba(8,8,14,.94);border:1px solid var(--line);display:flex;flex-direction:column;gap:14px;transform:translateY(26px) scale(.93);transition:transform .6s var(--spring);box-shadow:0 0 60px rgba(143,160,255,.12)}
+#ann .card::-webkit-scrollbar{display:none}
+#ann.open .card{transform:none}
+#ann h3{font-size:20px;font-weight:600;letter-spacing:.04em;background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+#annClose{position:absolute;top:12px;right:12px;background:none;color:var(--dim);font-weight:400;line-height:1;padding:4px 6px;border-radius:8px}
+#annClose:hover{color:var(--fg)}
+#annList{display:flex;flex-direction:column;gap:10px}
+.an{padding:12px 14px;border-radius:16px;background:var(--glass);border:1px solid var(--line)}
+.an h4{font-size:15px;font-weight:600}
+.an small{display:block;color:var(--dim);font-size:11.5px;margin:1px 0 6px}
+.an p{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;text-transform:none}
+#annGo{align-self:center;padding:10px 26px;border-radius:12px;background:linear-gradient(135deg,var(--acc),var(--acc2));transition:transform .25s var(--spring)}
+#annGo:active{transform:scale(.94)}
+#maint{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:12px;padding:24px;text-align:center;background:#000}
+#maint h2{font-size:28px;font-weight:600;letter-spacing:.04em;background:linear-gradient(90deg,#fff,var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+#maint p{color:var(--dim);max-width:340px;text-transform:none}
+.ch.unread{color:var(--fg)}
+.ch.unread::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 8px var(--acc);margin-left:auto;flex:none}
+#chbtn{position:relative}
+#chbtn.unread::after{content:"";position:absolute;top:1px;right:2px;width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 8px var(--acc)}
+.dmhint{padding:4px 10px 6px;font-size:12.5px;color:var(--dim);text-transform:none}
+#dmBtn{padding:10px 18px;border-radius:12px;background:linear-gradient(135deg,var(--acc),var(--acc2));transition:transform .25s var(--spring)}
+#dmBtn:active{transform:scale(.94)}
+#callBtn{background:none;color:var(--dim);padding:4px 6px;border-radius:8px;line-height:1;transition:color .25s,transform .3s var(--spring)}
+#callBtn:hover{color:#6dffb0;transform:scale(1.12)}
+#callBtn .ico{width:19px;height:19px}
+#callBox{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 92px);transform:translateX(-50%);z-index:15;display:flex;align-items:center;gap:12px;width:min(420px,94vw);padding:10px 12px;border-radius:18px;background:rgba(10,10,18,.94);border:1px solid var(--acc);box-shadow:0 0 28px rgba(143,160,255,.25);animation:rrin .3s var(--ease)}
+#callBox[hidden]{display:none}
+#callBox .av{width:40px;height:40px;flex:none;font-size:17px}
+#callBox .cinfo{flex:1;min-width:0;display:flex;flex-direction:column}
+#callBox .cinfo b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#callBox .cinfo small{color:var(--dim);font-size:12px}
+#callBox .cbtns{display:flex;gap:6px;flex:none}
+#callBox .cbtns button{padding:8px 12px;border-radius:12px;background:var(--glass);border:1px solid var(--line);color:var(--fg);font-size:13px;font-weight:400}
+#callBox .cbtns button:hover{background:rgba(143,160,255,.18)}
+#callBox .cbtns button.bad{background:rgba(255,122,140,.2);border-color:rgba(255,122,140,.5)}
+#callBox .cbtns .ok{background:rgba(109,255,176,.18);border-color:rgba(109,255,176,.55)}
+#callBox .cbtns .end{background:rgba(255,122,140,.22);border-color:rgba(255,122,140,.55)}
+/* ======================================================================
+   DISCORD-STYLE LAYOUT: rail | sidebar | chat | members. Same black starry look.
+   Everything here overrides the older rules above.
+   ====================================================================== */
+:root{--rail:68px;--top:52px}
+.app{max-width:none;padding:env(safe-area-inset-top,0px) 0 calc(env(safe-area-inset-bottom,0px) + 10px)}
+header{margin:0;border-radius:0;border-width:0 0 1px;min-height:var(--top);padding:8px 14px;gap:10px;background:rgba(4,4,9,.82)}
+.brand{min-width:0;flex:1}
+#chName{font-size:16px;font-weight:600;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#status{flex:none}
+#chans{width:calc(var(--rail) + var(--lw));flex-direction:row;padding:0;background:none;border:0}
+#rail{width:var(--rail);flex:none;display:flex;flex-direction:column;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 10px) 0;background:#000;border-right:1px solid var(--line)}
+.rb{position:relative;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:rgba(18,18,30,.95);color:var(--fg);transition:border-radius .25s,background .25s,box-shadow .25s}
+.rb:hover,.rb.on{border-radius:15px;box-shadow:0 0 22px rgba(143,160,255,.35)}
+.rb.on{background:linear-gradient(135deg,rgba(143,160,255,.38),rgba(199,155,255,.28))}
+.rb::before{content:"";position:absolute;left:-11px;top:50%;width:4px;height:0;border-radius:0 4px 4px 0;background:#fff;transform:translateY(-50%);transition:height .25s var(--spring)}
+.rb:hover::before{height:18px}.rb.on::before{height:32px}
+.rb .ico{width:22px;height:22px}
+.rb .logo{width:26px;height:26px}
+.rb b{position:absolute;right:-3px;bottom:-3px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#ff7a8c;border:3px solid #000;font-size:10.5px;line-height:13px;color:#000}
+#rail hr{width:30px;border:0;border-top:2px solid var(--line)}
+#sidecol{width:var(--lw);min-width:0;display:flex;flex-direction:column;background:rgba(7,7,13,.93);border-right:1px solid var(--line)}
+#sidecol>.sh{min-height:var(--top);padding:8px 10px 8px 16px;margin-top:env(safe-area-inset-top,0px);border-bottom:1px solid var(--line)}
+#sideTitle{font-size:15px;color:var(--fg)}
+#chList{padding:4px 8px}
+#vcPanel{margin:0;padding:10px 8px 8px}
+#userbar{display:flex;align-items:center;gap:4px;padding:8px 8px calc(env(safe-area-inset-bottom,0px) + 8px);background:rgba(0,0,0,.7);border-top:1px solid var(--line)}
+#userbar #me{flex:none}
+#myInfo{flex:1;min-width:0;display:flex;flex-direction:column;background:none;color:var(--fg);text-align:left;padding:2px 6px;border-radius:8px;line-height:1.25}
+#myInfo:hover{background:var(--glass)}
+#myInfo b,#myInfo small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#myInfo b{font-size:13.5px}#myInfo small{font-size:11.5px;font-weight:400;color:var(--dim)}
+.ch.dm{gap:10px;padding:6px 8px;font-size:14.5px}
+.ch.dm .av{width:32px;height:32px;font-size:13px}
+.ch.dm>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chRs{right:-3px}
+#side{width:var(--rw);padding-top:calc(env(safe-area-inset-top,0px) + 12px);background:rgba(7,7,13,.93)}
+form.bar,#replyBar,#imgBar{margin-left:16px;margin-right:16px}
+form.bar{border-radius:14px;background:rgba(18,18,30,.9);padding:6px 8px}
+#plus{width:36px;height:36px;margin-bottom:2px}
+#send{width:38px;height:38px;flex:none;margin-bottom:1px}
+/* messages: flat rows, everyone on the left */
+#feed{gap:0;padding:4px 0 10px}
+#feed .empty{margin:auto;padding:0 24px}
+#feed .msg,#feed .msg.me{max-width:none;align-self:stretch;flex-direction:row;align-items:flex-start;gap:14px;padding:2px 16px;margin-top:14px;position:relative;--r:0deg;transform-origin:0 50%}
+#feed .msg.cont{margin-top:0}
+#feed .msg:hover{background:rgba(143,160,255,.055)}
+#feed .msg .av{width:40px;height:40px;font-size:16px;margin:2px 0 0;visibility:visible}
+#feed .msg.cont .av{visibility:hidden;height:0;margin:0;border:0}
+#feed .msg .body,#feed .msg.me .body{flex:1;align-items:flex-start}
+#feed .who,#feed .msg.me .who{margin:0;text-align:left;font-size:14.5px;line-height:1.35}
+#feed .nm{font-weight:600}
+.tm{margin-left:8px;font-size:11px;color:var(--dim)}
+#feed .bl,#feed .msg.me .bl{flex-direction:row;width:100%}
+#feed .msg .bub{flex:1;background:none;border:0;border-radius:0;padding:0;transform:none;box-shadow:none}
+#feed .bub::after{display:none}
+#feed .msg.rkd{background:linear-gradient(90deg,color-mix(in srgb,var(--rk) 10%,transparent),transparent 70%);box-shadow:inset 2px 0 var(--rk)}
+#feed .msg.mention{background:rgba(143,160,255,.11);box-shadow:inset 2px 0 var(--acc)}
+#feed .msg.flash{background:rgba(143,160,255,.22)}
+#feed .tools{position:absolute;right:16px;top:-12px;z-index:2;padding:2px 4px;border-radius:9px;background:#11121f;border:1px solid var(--line);pointer-events:none}
+#feed .msg:hover .tools,#feed .tools:focus-within{pointer-events:auto}
+#feed .rq{width:auto;max-width:100%;margin:2px 0 4px}
+#feed .rr{margin:2px 0 0}
+#feed .msg.hasrr .av{margin-bottom:0}
+#typing{padding:0 20px}
+#callBtn[hidden],#mem[hidden],#sbtn[hidden]{display:none}
+/* direct messages have no server member list, and the dm home has nothing to type into */
+body.dm #side,body.dm #sideRs,body.dm #sbtn,body.dm #mem{display:none}
+body.dmhome #composer,body.dmhome #typing,body.dmhome #replyBar,body.dmhome #imgBar{display:none}
+@media(min-width:1000px){
+  body{padding-left:calc(var(--rail) + var(--lw));padding-right:var(--rw)}
+  body.dm,body.noside{padding-right:0}
+  body.noside #side,body.noside #sideRs{display:none}
+  #sbtn:not([hidden]){display:inline-block}
+}
+@media(max-width:999px){
+  body.dm #side{display:none}
+  #sidecol{background:#07070d}
+  #chans{width:min(360px,92vw)}
+  #sidecol{flex:1;width:auto}
+  #feed .tools{position:static;background:none;border:0;pointer-events:auto;opacity:.55}
+}
+/* ---- your profile + settings page ---- */
+#page{position:fixed;inset:0;z-index:5;display:flex;background:#05050b;animation:in .3s var(--ease)}
+#pageNav{width:230px;flex:none;display:flex;flex-direction:column;gap:4px;padding:calc(env(safe-area-inset-top,0px) + 48px) 12px 16px;border-right:1px solid var(--line);background:#000}
+#pageNav button{background:none;color:var(--dim);font-weight:400;text-align:left;padding:8px 12px;border-radius:10px}
+#pageNav button:hover{background:var(--glass);color:var(--fg)}
+#pageNav button.on{background:rgba(143,160,255,.16);color:var(--fg)}
+#pageNav #out{margin-top:12px;color:#ff9aa8;border-top:1px solid var(--line);border-radius:0 0 10px 10px}
+#pageMain{flex:1;min-width:0;overflow-y:auto;padding:calc(env(safe-area-inset-top,0px) + 40px) 32px 40px}
+#pageMain section,#setErr{max-width:520px}
+#pageMain h2{font-size:21px;font-weight:600;margin-bottom:18px}
+#pageClose{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:18px;width:36px;height:36px;border-radius:50%;background:var(--glass);border:1px solid var(--line);color:var(--fg);display:grid;place-items:center}
+.me-head{display:flex;align-items:center;gap:18px;margin-bottom:18px}
+.me-head h3{font-size:19px}
+#viewCard{padding:4px 0}
+#editBox .acts{justify-content:flex-start}
+#saveProf{align-self:flex-start}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.opt b{display:block;font-weight:600}
+.opt small,.dim-note{font-size:12.5px;color:var(--dim)}
+.opt input{appearance:none;flex:none;width:42px;height:24px;border-radius:99px;background:#24253a;position:relative;cursor:pointer;transition:background .25s}
+.opt input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .25s var(--spring)}
+.opt input:checked{background:linear-gradient(135deg,var(--acc),var(--acc2))}
+.opt input:checked::after{transform:translateX(18px)}
+#notifBtn{display:block;margin-top:8px;padding-left:0}
+.dim-note{margin-top:8px}
+#setErr{min-height:18px;margin-top:10px;font-size:13px;color:#ff9aa8}
+#gear{flex:none;background:none;color:var(--dim);padding:6px;border-radius:8px;line-height:1}
+#gear:hover{color:var(--fg);background:var(--glass)}
+#gear .ico{width:19px;height:19px}
+#toast{z-index:8}
+.nostars #sky{display:none}
+.grp{margin-top:22px;font-size:14px;color:var(--acc)}
+.opt select{width:auto;flex:none}
+#feed .bub{font-size:var(--msg,15.5px)}
+body.blurimg #feed .pic:not(.shown){filter:blur(22px)}
+#jump{position:fixed;z-index:3;transform:translateX(-50%);padding:6px 14px;border-radius:99px;background:#14152a;border:1px solid var(--line);color:var(--fg)}
+#jump[hidden]{display:none}
+body.compact #feed .msg{margin-top:6px;gap:10px}
+body.compact #feed .msg.cont{margin-top:0}
+body.compact #feed .msg .av{width:28px;height:28px;font-size:12px}
+body.compact #feed .msg.cont .av{height:0}
+body.compact #feed .msg{line-height:1.35}
+@media(max-width:700px){
+  #page{flex-direction:column}
+  #pageNav{width:auto;flex-direction:row;padding:calc(env(safe-area-inset-top,0px) + 10px) 60px 8px 10px;border-right:0;border-bottom:1px solid var(--line)}
+  #pageNav #out{margin:0 0 0 auto;border:0}
+  #pageMain{padding:20px 18px 32px}
+  #pageClose{top:calc(env(safe-area-inset-top,0px) + 8px);right:10px}
+}
+#pollBar{display:grid;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+#pollBar[hidden]{display:none}
+#pollBar input,#pollBar textarea,#pollBar button,.po,.pb{font:inherit;color:var(--fg);background:var(--glass);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer}
+#pollBar input,#pollBar textarea{cursor:text;resize:vertical}
+#pollBar div{display:flex;gap:8px}
+.pb{display:grid;place-items:center;align-self:center;flex:none}
+.poll{display:grid;gap:6px;min-width:min(280px,100%)}
+.po{display:flex;justify-content:space-between;gap:12px;text-align:left;background:linear-gradient(90deg,rgba(143,160,255,.25) var(--p),var(--glass) var(--p))}
+.po.on{border-color:var(--acc)}
+.poll small{color:var(--dim)}
+.bnr{width:100%;aspect-ratio:3/1;flex:none;border-radius:14px;background:center/cover no-repeat}
+.bnr[hidden]{display:none}
+.av[data-deco="glow"]{box-shadow:0 0 0 2px #cfd6ff,0 0 12px 3px #8fa0ff}
+.av[data-deco="gold"]{box-shadow:0 0 0 2px #000,0 0 0 4px #ffcf5a}
+.av[data-deco="frost"]{box-shadow:0 0 0 2px #bff4ff,0 0 10px 2px #5fd4ff,inset 0 0 8px #bff4ff}
+.av[data-deco="double"]{box-shadow:0 0 0 2px #000,0 0 0 3px #c79bff,0 0 0 5px #000,0 0 0 6px #8fa0ff}
+.av[data-deco="nebula"]{animation:neb 3s ease-in-out infinite alternate}
+@keyframes neb{from{box-shadow:0 0 0 2px #c79bff,0 0 6px 1px #c79bff}to{box-shadow:0 0 0 2px #ff8fd0,0 0 14px 4px #8fa0ff}}
+@media (prefers-reduced-motion:reduce){.av[data-deco="nebula"]{animation:none;box-shadow:0 0 0 2px #c79bff}}
+.av[data-deco="ember"]{box-shadow:0 0 0 2px #ffb38f,0 0 12px 3px #ff5f3d}
+.av[data-deco="rose"]{box-shadow:0 0 0 2px #000,0 0 0 4px #ff8fb1,0 0 12px 4px rgba(255,143,177,.6)}
+.av[data-deco="eclipse"]{box-shadow:0 0 0 2px #000,0 0 0 3px #eceeff,6px -3px 14px 2px #c79bff}
+.av[data-deco="aurora"]{box-shadow:0 0 0 2px #6dffb0,0 0 12px 3px #6de4ff}
+.mrow[data-plate^="p_"]{box-shadow:inset 0 0 0 1px var(--line)}
+.mrow[data-plate="p_star"]{background-image:radial-gradient(1px 1px at 62% 30%,#fff 60%,transparent),radial-gradient(1.5px 1.5px at 84% 65%,#fff 60%,transparent),radial-gradient(1px 1px at 93% 22%,#fff 60%,transparent),linear-gradient(90deg,transparent 30%,rgba(143,160,255,.24))}
+.mrow[data-plate="p_nebula"]{background-image:linear-gradient(90deg,transparent 30%,rgba(199,155,255,.28),rgba(255,143,208,.25))}
+.mrow[data-plate="p_aurora"]{background-image:linear-gradient(100deg,transparent 25%,rgba(109,255,176,.22),rgba(109,228,255,.22),rgba(199,155,255,.22));background-size:200% 100%}
+.mrow[data-plate="p_ember"]{background-image:linear-gradient(90deg,transparent 35%,rgba(255,95,61,.3))}
+.mrow[data-plate="p_gold"]{background-image:linear-gradient(90deg,transparent 35%,rgba(255,207,90,.28));box-shadow:inset 0 0 0 1px rgba(255,207,90,.45)}
+.mrow[data-plate="p_comet"]{background-image:linear-gradient(100deg,transparent 40%,rgba(255,255,255,.3) 50%,transparent 60%),linear-gradient(90deg,transparent,rgba(143,160,255,.2));background-size:250% 100%,100% 100%}
+.mrow.prev{width:150px;flex:none}
+#shopList .qrow>span:nth-child(2){flex:1}
+@keyframes plate{from{background-position:100% 0,0 0}to{background-position:0 0,0 0}}
+@media(prefers-reduced-motion:no-preference){
+html:not(.lowfx) .mrow[data-plate="p_aurora"],html:not(.lowfx) .mrow[data-plate="p_comet"]{animation:plate 4s ease-in-out infinite alternate}
+html:not(.lowfx) .av[data-deco="aurora"]{animation:aur 3s ease-in-out infinite alternate}
+}
+@keyframes aur{to{box-shadow:0 0 0 2px #c79bff,0 0 14px 4px #6dffb0}}
+.bnr:not([hidden])+.avw.big{margin-top:-62px;z-index:1}
+.bnr:not([hidden])+.avw.big .av{border:4px solid #08080e}
+#profClose{z-index:2}
+.pv{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;width:min(340px,100%);padding:16px;border-radius:26px;background:rgba(8,8,14,.9);border:1px solid var(--line);overflow-wrap:anywhere}
+.pv .pbox{width:100%}
+.pvm{width:var(--rw);max-width:100%;margin:6px 0 10px;padding:6px;border-radius:12px;background:#07070d;border:1px solid var(--line)}
+#pvRow .tx{text-align:left}
+.pcols{display:flex;flex-direction:column;gap:18px}
+.pvcol{display:flex;flex-direction:column;align-items:center;gap:8px}
+@media(min-width:960px){
+  #pageMain #tabProfile{max-width:884px}
+  .pcols{display:grid;grid-template-columns:minmax(0,520px) minmax(260px,340px);gap:24px;align-items:start}
+  .pvcol{position:sticky;top:0}
+}
+.qrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.qrow button:disabled{opacity:.4;cursor:default}
+#coinBal{font-size:22px;color:#ffcf5a}
+#hub{position:fixed;z-index:3;left:0;right:0;bottom:0;top:calc(env(safe-area-inset-top,0px) + var(--top));overflow-y:auto;padding:28px 20px;background:#05050b}
+#hub[hidden]{display:none}
+#hub section{max-width:560px}
+#hub h2,#hub h3{margin:8px 0}
+#questAdmin{display:grid;gap:8px;margin-top:20px}
+#questAdmin[hidden]{display:none}
+#hub input,#hub select,#giveAmt{font:inherit;color:var(--fg);background:#11121f;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.coinBal{font-size:22px;color:#ffcf5a}
+@media(min-width:1000px){#hub{left:calc(var(--rail) + var(--lw))}}
+/* ======================================================================
+   HEAVY MOTION. Only transform/opacity (and translate/scale/rotate), so it stays on the
+   compositor. Off in low-end mode (.lowfx) and "reduce motion"; paused in hidden tabs.
+   ====================================================================== */
+#feed{overflow-x:hidden}
+html.away *,html.away *::before,html.away *::after{animation-play-state:paused!important}
+@media (prefers-reduced-motion:no-preference){
+@keyframes hv-slam{0%{opacity:0;transform:translateX(-90px) scale(.6) rotate(-6deg)}55%{opacity:1;transform:translateX(12px) scale(1) rotate(1deg)}75%{transform:translateX(-6px)}100%{transform:none}}
+@keyframes hv-pop{0%{opacity:0;scale:.3;rotate:-12deg}65%{opacity:1;scale:1.12;rotate:3deg}100%{scale:1;rotate:0deg}}
+@keyframes hv-left{0%{opacity:0;translate:-60px 0}65%{opacity:1;translate:8px 0}100%{translate:0 0}}
+@keyframes hv-up{0%{opacity:0;translate:0 46px;scale:.85}65%{opacity:1;translate:0 -7px;scale:1.03}100%{translate:0 0;scale:1}}
+@keyframes hv-down{0%{opacity:0;translate:0 -60px}65%{opacity:1;translate:0 7px}100%{translate:0 0}}
+@keyframes hv-breathe{50%{scale:1.12}}
+@keyframes hv-float{50%{translate:0 -6px}}
+@keyframes hv-wiggle{20%{rotate:-18deg}40%{rotate:14deg}60%{rotate:-9deg}80%{rotate:5deg}}
+@keyframes hv-spin{to{rotate:360deg}}
+@keyframes hv-halo{0%{opacity:.8;scale:1}100%{opacity:0;scale:2.6}}
+@keyframes hv-aurora{0%{transform:translate(-8%,-5%) rotate(0deg) scale(1)}50%{transform:translate(7%,6%) rotate(12deg) scale(1.25)}100%{transform:translate(-4%,8%) rotate(-10deg) scale(1.05)}}
+
+html:not(.lowfx) body::after{content:"";position:fixed;inset:-25%;z-index:0;pointer-events:none;
+  background:radial-gradient(circle at 25% 30%,rgba(143,160,255,.16),transparent 34%),radial-gradient(circle at 75% 65%,rgba(199,155,255,.14),transparent 36%),radial-gradient(circle at 60% 15%,rgba(255,143,208,.09),transparent 28%);
+  animation:hv-aurora 16s ease-in-out infinite alternate}
+
+/* messages */
+html:not(.lowfx) #feed .msg:not(.still):not(.out){animation:hv-slam .75s var(--ease) backwards}
+html:not(.lowfx) #feed .msg:not(.still) .av{animation:hv-pop .8s var(--spring) .08s backwards}
+html:not(.lowfx) #feed .msg .av:hover{animation:hv-wiggle .7s ease-in-out;scale:1.18}
+html:not(.lowfx) #feed .msg.out{animation:hv-out .35s var(--ease) forwards}
+@keyframes hv-out{30%{scale:1.04}to{opacity:0;translate:120px 0;rotate:6deg;scale:.6}}
+html:not(.lowfx) .rk{animation:hv-pop .6s var(--spring) backwards}
+html:not(.lowfx) .rr,html:not(.lowfx) .vcm,html:not(.lowfx) .po{animation:hv-left .5s var(--ease) backwards}
+html:not(.lowfx) .pic{transition:scale .35s var(--spring)}
+html:not(.lowfx) .pic:hover{scale:1.04}
+
+/* always moving: a few small things only */
+html:not(.lowfx) .brand,html:not(.lowfx) #srvBtn .logo,html:not(.lowfx) .hero .logo,html:not(.lowfx) #maint>.logo{animation:hv-float 3.2s ease-in-out infinite}
+html:not(.lowfx) .hero h2,html:not(.lowfx) #maint h2{animation:hv-float 4s ease-in-out .4s infinite}
+html:not(.lowfx) #send:not(:disabled){animation:hv-breathe 1.3s ease-in-out infinite}
+html:not(.lowfx) #gate .submit:not(:disabled),html:not(.lowfx) #annGo{animation:hv-up .8s var(--ease) backwards,hv-breathe-s 2.2s ease-in-out .8s infinite}
+@keyframes hv-breathe-s{50%{scale:1.04}}
+html:not(.lowfx) .rb.on{animation:hv-float 2.4s ease-in-out infinite}
+html:not(.lowfx) #dmCount,html:not(.lowfx) .rb b{animation:hv-breathe 1s ease-in-out infinite}
+html:not(.lowfx) .sd[data-s=online]::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid #6dffb0;pointer-events:none;animation:hv-halo 1.8s ease-out infinite}
+html:not(.lowfx) .avw.big::before,html:not(.lowfx) #setAv::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:2px dashed rgba(143,160,255,.6);pointer-events:none;animation:hv-spin 9s linear infinite}
+html:not(.lowfx) #setAv{position:relative}
+html:not(.lowfx) .coinBal{display:inline-block;animation:hv-float 2.2s ease-in-out infinite}
+
+/* bars, panels, popups */
+html:not(.lowfx) #userbar{animation:hv-up .8s var(--ease) backwards}
+html:not(.lowfx) #rail>*{animation:hv-left .7s var(--ease) backwards}
+html:not(.lowfx) #rail>:nth-child(2){animation-delay:.08s}html:not(.lowfx) #rail>:nth-child(3){animation-delay:.16s}
+html:not(.lowfx) #rail>.rb.on{animation:hv-left .7s var(--ease) .16s backwards,hv-float 2.4s ease-in-out .9s infinite}
+html:not(.lowfx) #replyBar,html:not(.lowfx) #imgBar,html:not(.lowfx) #pollBar{animation:hv-up .55s var(--ease) backwards}
+html:not(.lowfx) #callBox:not([hidden]),html:not(.lowfx) #toast{animation:hv-down .7s var(--ease) backwards}
+html:not(.lowfx) #toast{translate:0 0}
+html:not(.lowfx) #note{animation:hv-up .6s var(--ease) backwards}
+html:not(.lowfx) #lightbox.on img{animation:hv-pop .6s var(--spring) backwards}
+html:not(.lowfx) #prof.open .card>*:not(#profClose),html:not(.lowfx) #ann.open .card>*:not(#annClose){animation:hv-up .65s var(--ease) backwards}
+html:not(.lowfx) #prof.open .card>:nth-child(n+4),html:not(.lowfx) #ann.open .card>:nth-child(n+3){animation-delay:.1s}
+html:not(.lowfx) #prof.open .card>:nth-child(n+7){animation-delay:.2s}
+html:not(.lowfx) #prof.open .card>:nth-child(n+10){animation-delay:.3s}
+html:not(.lowfx) #prof.open .avw.big{animation:hv-pop .9s var(--spring) .05s backwards}
+html:not(.lowfx) #banned>*,html:not(.lowfx) #maint>p{animation:hv-up .8s var(--ease) backwards}
+html:not(.lowfx) #pageNav>*{animation:hv-left .6s var(--ease) backwards}
+html:not(.lowfx) #pageMain h2,html:not(.lowfx) #hub h2{animation:hv-down .7s var(--ease) backwards}
+html:not(.lowfx) #pageMain .me-head,html:not(.lowfx) #editBox>*,html:not(.lowfx) #pageMain .pbox,html:not(.lowfx) .opt{animation:hv-up .65s var(--ease) backwards}
+html:not(.lowfx) .opt:nth-of-type(2){animation-delay:.08s}html:not(.lowfx) .opt:nth-of-type(3){animation-delay:.16s}html:not(.lowfx) .opt:nth-of-type(4){animation-delay:.24s}
+
+/* hover and press */
+html:not(.lowfx) button{transition-property:color,background,border-color,box-shadow,opacity,filter,transform,translate,scale,border-radius;transition-duration:.3s;transition-timing-function:var(--spring)}
+html:not(.lowfx) button:not(:disabled):not(.rb):hover{scale:1.045}
+html:not(.lowfx) button:not(:disabled):active{scale:.88}
+html:not(.lowfx) .ch:hover,html:not(.lowfx) .mrow:hover,html:not(.lowfx) #pageNav button:hover{translate:6px 0;scale:1}
+html:not(.lowfx) .row,html:not(.lowfx) .an,html:not(.lowfx) .pbox,html:not(.lowfx) .qrow,html:not(.lowfx) .opt{transition:translate .3s var(--spring),scale .3s var(--spring)}
+html:not(.lowfx) .row:hover,html:not(.lowfx) .an:hover,html:not(.lowfx) .qrow:hover{translate:0 -3px;scale:1.015}
+html:not(.lowfx) button:hover>.ico{animation:hv-wiggle .65s ease-in-out}
+html:not(.lowfx) input:focus,html:not(.lowfx) select:focus{scale:1.02}
+}
+/* ---- UI fixes: unstyled controls, narrow screens ---- */
+#shopList button,#questList button,#questAdmin button,#giveBtn,#bannerBtn{padding:8px 14px;border-radius:10px;flex:none;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#000}
+#shopList button:disabled,#questList button:disabled{background:var(--glass);border:1px solid var(--line);color:var(--dim);opacity:.7;cursor:default}
+#questAdmin button{justify-self:start}
+#plateSel,#decoSel{width:100%;background:#000;color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit}
+#giveBox{width:100%}
+#giveBox .acts{align-items:center}
+#giveAmt{flex:1;min-width:0;width:0}
+#box:focus-visible{outline:0}
+#box{min-width:0}
+#pollBtn{align-self:flex-end;width:36px;height:36px;padding:0;margin-bottom:2px;border-radius:50%}
+#note{width:max-content;text-align:center}
+@media(max-width:999px){
+  #panel,#side{background:#07070d}
+  #feed .tools{align-self:flex-start}
+}
+@media(max-width:520px){
+  header .brand{min-width:0;flex:1}
+  #chName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  #status{gap:4px}
+  form.bar,#replyBar,#imgBar{margin-left:8px;margin-right:8px}
+  form.bar{gap:6px}
+  #box{padding-left:4px;padding-right:2px}
+  #box::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #feed .msg,#feed .msg.me{gap:10px;padding-left:10px;padding-right:8px}
+  #callBox{flex-wrap:wrap}
+  #callBox .cinfo{min-width:140px}
+  #callBox .cbtns{margin-left:auto}
+}
+@media(max-width:360px){
+  #status{gap:0;font-size:12px}
+  #mem,#sbtn,#annBtn,#callBtn{padding-left:3px;padding-right:3px;font-size:12px}
+  header{padding-left:8px;padding-right:4px}
+}
+/* ---- design-language fixes ---- */
+/* profile/settings page on pure black, matching the rest of the app */
+#page{background:#000}
+/* keep status-dot + banner-avatar rings pure black, not near-black hexes */
+.sd{border-color:#000}
+.bnr:not([hidden])+.avw.big .av{border-color:#000}
+/* note toast: use the shared danger palette */
+#note{background:rgba(255,122,140,.12);border:1px solid rgba(255,122,140,.45);color:#ff9aa8}
+#modBox #banBtn{border-color:rgba(255,122,140,.5)}
+/* jump-to-latest matches the toast surface */
+#jump{background:#11121f}
+/* poll controls on the same 10px radius as other controls */
+#pollBar input,#pollBar textarea,#pollBar button,.po,.pb{border-radius:10px}
+/* settings selects: match the other selects in the app */
+.opt select{width:auto;flex:none;background:#000;color:var(--fg);border:1px solid var(--line);
+  border-radius:10px;padding:6px 10px;font:inherit;outline:0;transition:border-color .25s}
+.opt select:focus{border-color:rgba(143,160,255,.6)}
+/* restore the profile popup's centred edit/save buttons (page rules overrode them) */
+#prof #editBox .acts{justify-content:center}
+#prof #saveProf{align-self:center}
+/* ---- mobile: smaller text + looser touch targets on narrow screens ---- */
+@media(max-width:640px){
+  html{font-size:12px}
+  body{-webkit-text-size-adjust:100%}
+  header{padding:6px 8px 10px}
+  header h1{font-size:16px}
+  header span{font-size:11px}
+  .who{font-size:10.5px}
+  .bub{padding:7px 11px;font-size:12px}
+  .msg{padding-bottom:1px}
+  #feed{padding-bottom:6px;gap:4px}
+  form.bar{padding:6px;gap:8px}
+  textarea{max-height:100px;padding:6px 5px 6px 10px}
+  #send,#plus{width:38px;height:38px}
+  #send svg{width:16px;height:16px}
+  .av{width:28px;height:28px;font-size:12px}
+  #me{width:30px;height:30px;font-size:13px}
+  .hero h2{font-size:22px}
+  #pageMain{padding-top:calc(env(safe-area-inset-top,0px) + 24px);padding-left:16px;padding-right:16px}
+  #pageMain section,#setErr{max-width:none}
+  #pageNav{padding:calc(env(safe-area-inset-top,0px) + 34px) 10px 12px}
+  #prof .card{padding:20px 16px 16px}
+  .av.big{width:80px;height:80px;font-size:34px}
+  #panel{padding:calc(env(safe-area-inset-top,0px) + 10px) 12px calc(env(safe-area-inset-bottom,0px) + 12px)}
+  .row{padding:8px 10px}
+  .mrow{padding:4px 6px}
+  .mrow .nn{font-size:12.5px}
+  .mrow .st{font-size:10.5px}
+  .sh h3{font-size:13px}
+  #sclose{font-size:20px}
+  #callBox{width:min(340px,96vw);padding:8px 10px}
+  #callBox .av{width:32px;height:32px;font-size:14px}
+  #ann .card{padding:20px 16px}
+  #gate form{width:min(300px,92vw)}
+  #gate h2{font-size:22px}
+  #gate input{padding:11px 14px}
+  .tabs button{padding:7px}
+  #replyBar{margin:0 4px 4px;padding:4px 8px 4px 10px;font-size:11.5px}
+  .rp{font-size:14px}
+  .rq{font-size:11px;padding:3px 7px}
+  #toast{font-size:12px;padding:8px 12px}
+  .empty{font-size:12px}
+  .sg h4{font-size:10.5px}
+}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+
+<div class="app">
+  <header>
+    <div class="brand"><button id="chbtn" type="button" aria-label="show channels"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span id="chName"></span></div>
+    <span id="status"><i class="dot"></i><b id="statusTxt" style="font-weight:400">connecting</b><button id="callBtn" type="button" aria-label="call" title="call" hidden></button><button id="annBtn" type="button" aria-label="announcements" title="announcements"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg></button><button id="mem" type="button" hidden>manage</button><button id="sbtn" type="button" hidden aria-label="show who is online">online <b id="scount">0</b></button></span>
+  </header>
+  <main id="feed" aria-live="polite"><div class="empty" id="empty">quiet out here.<br>say something first.</div></main>
+  <div id="typing" aria-live="polite"><span class="dots"><i></i><i></i><i></i></span><span id="typingTxt"></span></div>
+  <div id="replyBar" hidden><span class="ri">replying to <b id="rpName"></b> <span id="rpText"></span></span><button id="rpX" type="button" aria-label="cancel reply"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="imgBar" hidden><img id="imgPrev" alt="selected image"><span>image ready to send</span><button id="imgX" type="button" aria-label="remove image"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="pollBar" hidden>
+    <input id="pollQ" maxlength="200" placeholder="poll question" aria-label="poll question">
+    <textarea id="pollOpts" rows="3" placeholder="options, one per line (2 to 6)" aria-label="poll options"></textarea>
+    <div><button id="pollGo" type="button">post poll</button><button id="pollX" type="button">cancel</button></div>
+  </div>
+  <form class="bar" id="composer" autocomplete="off">
+    <button id="plus" type="button" aria-label="add an image" title="add an image"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button id="pollBtn" type="button" aria-label="create a poll" title="create a poll" class="pb"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></button>
+    <input id="imgFile" type="file" accept="image/*" hidden>
+    <textarea id="box" rows="1" maxlength="500" placeholder="say something..." aria-label="Message"></textarea>
+    <button id="send" type="submit" aria-label="Send" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>
+    </button>
+  </form>
+</div>
+
+<div id="hub" hidden>
+  <section id="hubShop"><h2>shop</h2><p class="coinBal"></p><div id="shopList"></div></section>
+  <section id="hubQuests"><h2>quests</h2><p class="coinBal"></p>
+    <p>chatting in channels earns 2 coins, at most once every 15 seconds. quests count those rewarded messages and reset at midnight UTC.</p>
+    <div id="questList"></div>
+    <div id="questAdmin" hidden><h3>add a quest</h3>
+      <input id="nqLabel" maxlength="60" placeholder="quest name" aria-label="quest name">
+      <select id="nqType" aria-label="what counts"><option value="msgs">messages</option><option value="replies">replies</option><option value="images">images</option><option value="polls">polls</option></select>
+      <input id="nqGoal" type="number" min="1" max="500" placeholder="how many" aria-label="how many">
+      <input id="nqPay" type="number" min="1" max="10000" placeholder="coin reward" aria-label="coin reward">
+      <button id="nqAdd" type="button">add quest</button>
+    </div>
+  </section>
+</div>
+<div id="prof" aria-hidden="true" role="dialog" aria-label="profile">
+  <div class="card">
+    <button id="profClose" type="button" aria-label="close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="bnr" id="profBanner" hidden></div>
+    <div class="avw big"><div class="av big" id="bigAv"></div><i class="sd" id="bigSd" data-s="offline"></i></div>
+    <h3 id="profName"></h3>
+    <span class="rk" id="profRank" hidden></span>
+    <p id="profLine"></p>
+    <button id="dmBtn" type="button" hidden>send a message</button>
+    <button id="editBtn" type="button" class="ghost" hidden>edit profile</button>
+    <p class="pst" id="profStatusTxt" hidden></p>
+    <div class="pbox" id="bioBox"><h5>about</h5><p id="profBio"></p></div>
+    <div class="pbox" id="fmBox" hidden><h5 id="fmHead">last.fm</h5><a id="fmTrack" target="_blank" rel="noopener noreferrer" hidden></a><a id="fmUser" target="_blank" rel="noopener noreferrer"></a></div>
+    <div class="pbox" id="joinBox"><h5>joined</h5><p id="profJoined"></p></div>
+    <div class="pbox" id="altBox" hidden><h5>possible alts (same device)</h5><p id="altList"></p></div>
+    <div id="modBox" class="pbox" hidden>
+      <h5>owner tools</h5><p id="modState"></p>
+      <div class="acts"><select id="muteLen" aria-label="mute length"><option value="10">10 minutes</option><option value="60">1 hour</option><option value="1440">1 day</option><option value="0">until unmuted</option></select><button id="muteBtn" type="button">mute</button><button id="banBtn" type="button">ban</button></div>
+    </div>
+    <div id="giveBox" class="pbox" hidden><h5>give coins</h5><div class="acts"><input id="giveAmt" type="number" placeholder="amount (negative takes away)" aria-label="coin amount"><button id="giveBtn" type="button">give</button></div></div>
+    <p id="profErr"></p>
+  </div>
+</div>
+<div id="page" role="dialog" aria-modal="true" aria-label="your profile and settings" hidden>
+  <nav id="pageNav">
+    <button type="button" data-tab="profile">profile</button>
+    <button type="button" data-tab="settings">settings</button>
+    <button id="out" type="button">sign out</button>
+  </nav>
+  <div id="pageMain">
+    <button id="pageClose" type="button" aria-label="close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <section id="tabProfile">
+      <h2>profile</h2>
+      <div class="pcols"><div>
+    <div id="editBox">
+      <div class="acts"><button id="pickBtn" type="button">change photo</button><button id="rmBtn" type="button" class="ghost">remove</button></div>
+      <input id="file" type="file" accept="image/*" hidden>
+      <div class="acts"><button id="bannerBtn" type="button">change banner</button><button id="bannerRm" type="button" class="ghost">remove banner</button></div>
+      <input id="bannerFile" type="file" accept="image/*" hidden>
+      <label for="decoSel">avatar decoration</label>
+      <select id="decoSel"><option value="">none</option><option value="glow">starlight glow</option><option value="gold">gold ring</option><option value="nebula">nebula pulse</option><option value="frost">frost</option><option value="double">double orbit</option><option value="ember">ember ring</option><option value="rose">rose bloom</option><option value="eclipse">eclipse</option><option value="aurora">aurora</option></select>
+      <label for="plateSel">nameplate</label>
+      <select id="plateSel"><option value="">none</option><option value="p_star">starlight</option><option value="p_nebula">nebula</option><option value="p_aurora">aurora</option><option value="p_ember">ember</option><option value="p_gold">gold</option><option value="p_comet">comet</option></select>
+      <label for="stSel">status</label>
+      <select id="stSel"><option value="online">online</option><option value="idle">idle</option><option value="dnd">do not disturb</option><option value="invisible">invisible</option></select>
+      <input id="stTxt" maxlength="40" placeholder="custom status" autocomplete="off" aria-label="Custom status">
+      <label for="bioIn">bio</label>
+      <textarea id="bioIn" rows="3" maxlength="160" placeholder="write a short bio"></textarea>
+      <span id="bioCt">0/160</span>
+      <label for="lbIn">listenbrainz username</label>
+      <input id="lbIn" maxlength="64" placeholder="leave empty to hide" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <label for="fmIn">last.fm username</label>
+      <input id="fmIn" maxlength="15" placeholder="leave empty to hide" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <button id="saveProf" type="button">save profile</button>
+    </div>
+    <div class="pbox"><h5>accounts used on this device</h5><p id="devList"></p></div>
+    </div>
+      <aside class="pvcol" aria-label="profile preview">
+      <div class="pv">
+        <div class="bnr" id="setBanner" hidden></div>
+        <div class="avw big"><div class="av big" id="setAv"></div><i class="sd" id="pvSd"></i></div>
+        <h3 id="setName"></h3>
+        <p class="pst" id="pvStatus"></p>
+        <div class="pbox" id="pvBioBox"><h5>about</h5><p id="pvBio"></p></div>
+      </div>
+      <p class="dim-note">in the members list</p>
+      <div class="pvm"><div class="mrow" id="pvRow"><span class="avw"><span class="av" id="pvAv"></span><i class="sd" id="pvSd2"></i></span><span class="tx"><span class="nn" id="pvName"></span><span class="st" id="pvSt"></span></span></div></div>
+      <button id="viewCard" type="button" class="ghost">see how others see you</button>
+      </aside></div>
+    </section>
+    <section id="tabSettings">
+      <h2>settings</h2>
+      <label class="opt"><span><b>press enter to send</b><small>off: enter makes a new line, and you send with the button</small></span><input type="checkbox" role="switch" id="optEnter"></label>
+      <label class="opt"><span><b>compact messages</b><small>tighter rows with smaller avatars</small></span><input type="checkbox" role="switch" id="optCompact"></label>
+      <label class="opt"><span><b>show member list</b><small>the online list on wide screens</small></span><input type="checkbox" role="switch" id="optMembers"></label>
+      <label class="opt"><span><b>starfield background</b><small>turn off for plain black</small></span><input type="checkbox" role="switch" id="optStars"></label>
+      <h5 class="grp">look</h5>
+      <label class="opt"><span><b>accent colour</b><small>buttons, switches and highlights</small></span><select id="optAccent"><option value="star">starlight</option><option value="rose">rose</option><option value="mint">mint</option><option value="amber">amber</option><option value="ice">ice</option></select></label>
+      <label class="opt"><span><b>message text size</b><small>the chat feed only</small></span><select id="optSize"><option value="14px">small</option><option value="15.5px">normal</option><option value="17.5px">large</option><option value="20px">extra large</option></select></label>
+      <label class="opt"><span><b>clock</b><small>how message times are shown</small></span><select id="optClock"><option value="auto">match my device</option><option value="12">12 hour</option><option value="24">24 hour</option></select></label>
+      <label class="opt"><span><b>calm mode</b><small>less animation and a still sky</small></span><input type="checkbox" role="switch" id="optCalm"></label>
+      <h5 class="grp">chat</h5>
+      <label class="opt"><span><b>spell check</b><small>underline typos while you type</small></span><input type="checkbox" role="switch" id="optSpell"></label>
+      <label class="opt"><span><b>blur images</b><small>tap once to show, again to enlarge</small></span><input type="checkbox" role="switch" id="optBlur"></label>
+      <h5 class="grp">alerts</h5>
+      <label class="opt"><span><b>popup sound</b><small>a short chime with reply and message popups</small></span><input type="checkbox" role="switch" id="optSound"></label>
+      <button id="notifBtn" type="button" class="ghost" aria-pressed="false">notifications: off</button>
+      <p class="dim-note">these are saved on this device only.</p>
+      <h5 class="grp">keyboard</h5>
+      <p class="dim-note">ctrl or ⌘ + comma opens settings. / jumps to the message box. ctrl or ⌘ + enter always sends. esc closes settings or cancels a reply.</p>
+      <div class="acts"><button id="sizeReset" type="button" class="ghost">reset panel sizes</button><button id="prefReset" type="button" class="ghost">reset all settings</button></div>
+    </section>
+    <p id="setErr" role="status"></p>
+  </div>
+</div>
+<aside id="chans" aria-label="Channels">
+  <nav id="rail" aria-label="switch between direct messages and the server">
+    <button id="dmHome" class="rb" type="button" aria-label="direct messages" title="direct messages"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><b id="dmCount" hidden></b></button>
+    <hr>
+    <button id="srvBtn" class="rb on" type="button" aria-label="zahru chat" title="zahru chat"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fa0ff"/><stop offset="1" stop-color="#c79bff"/></linearGradient></defs><path d="M16 1c1.2 8.6 6.4 13.8 15 15-8.6 1.2-13.8 6.4-15 15-1.2-8.6-6.4-13.8-15-15C9.6 14.8 14.8 9.6 16 1z" fill="url(#lg)"/></svg></button>
+  </nav>
+  <div id="sidecol">
+  <div class="sh"><h3 id="sideTitle">zahru chat</h3><button id="chclose" type="button" aria-label="close channels"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="chList"></div>
+  <div id="vcPanel" hidden>
+    <i class="rs" id="vcRs" aria-hidden="true"></i>
+    <div class="vch"><b id="vcTitle"></b><small id="vcState"></small></div>
+    <div id="vcPeople"></div>
+    <div class="vcb"><button id="vcMic" type="button">mic on</button><button id="vcDeaf" type="button">deafen</button><button id="vcLeave" type="button">leave</button></div>
+  </div>
+  <div id="userbar"><button id="me" type="button" class="av" aria-label="your profile"></button><button id="myInfo" type="button"><b id="myName"></b><small id="mySt"></small></button><button id="gear" type="button" aria-label="settings" title="settings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/><circle cx="12" cy="12" r="7"/></svg></button></div>
+  </div>
+  <i class="rs" id="chRs" aria-hidden="true"></i>
+</aside>
+<i class="rs" id="sideRs" aria-hidden="true"></i>
+<aside id="side" aria-label="Members online">
+  <div class="sh"><h3>online</h3><button id="sclose" type="button" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="sbody"></div>
+</aside>
+<aside id="panel" aria-hidden="true">
+  <div class="ph"><h3>Members</h3><button id="pclose" type="button" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <input id="pq" placeholder="search members" aria-label="Search members" autocomplete="off">
+  <div id="plist"></div>
+</aside>
+<div id="gate">
+  <form id="authForm">
+    <div class="hero"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fa0ff"/><stop offset="1" stop-color="#c79bff"/></linearGradient></defs><path d="M16 1c1.2 8.6 6.4 13.8 15 15-8.6 1.2-13.8 6.4-15 15-1.2-8.6-6.4-13.8-15-15C9.6 14.8 14.8 9.6 16 1z" fill="url(#lg2)"/></svg><h2>zahru chat</h2><p id="tagline"></p></div>
+    <div class="tabs" id="tabs"><i></i><button type="button" class="on" data-m="in">Sign in</button><button type="button" data-m="up">Create account</button></div>
+    <input id="userIn" maxlength="20" placeholder="username" autocomplete="username" autocapitalize="none" required aria-label="Username">
+    <input id="passIn" type="password" placeholder="password" autocomplete="current-password" required aria-label="Password">
+    <div id="authErr" role="alert"></div>
+    <button class="submit" id="authGo" type="submit">Sign in</button>
+  </form>
+</div>
+<div id="ann" role="dialog" aria-modal="true" aria-label="announcements" aria-hidden="true">
+  <div class="card">
+    <button id="annClose" type="button" aria-label="close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h3>announcements</h3>
+    <div id="annList"></div>
+    <button id="annGo" type="button">got it</button>
+  </div>
+</div>
+<div id="maint" role="alertdialog" aria-labelledby="maintTitle" hidden>
+  <svg class="logo" style="width:54px;height:54px" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fa0ff"/><stop offset="1" stop-color="#c79bff"/></linearGradient></defs><path d="M16 1c1.2 8.6 6.4 13.8 15 15-8.6 1.2-13.8 6.4-15 15-1.2-8.6-6.4-13.8-15-15C9.6 14.8 14.8 9.6 16 1z" fill="url(#lg3)"/></svg>
+  <h2 id="maintTitle"></h2><p id="maintText"></p>
+</div>
+<div id="note"></div>
+<div id="lightbox" aria-hidden="true"><img alt="full size image"></div>
+<div id="banned" role="alertdialog" aria-labelledby="banTitle" hidden><h2 id="banTitle">you're banned</h2><p>an owner has banned this account from the chat.</p><button id="banOut" type="button" class="ghost">sign out</button></div>
+<div id="callBox" hidden role="alertdialog" aria-label="voice call"><div class="av" id="callAv"></div><div class="cinfo"><b id="callName"></b><small id="callState"></small></div><div class="cbtns"><button id="callOk" type="button" class="ok">answer</button><button id="callMic" type="button">mute</button><button id="callEnd" type="button" class="end">hang up</button></div></div>
+<button id="toast" type="button" aria-live="polite" hidden><b id="toastWho"></b><span id="toastTxt"></span></button>
+
+<script>
+/* ---------- Starfield (pure black, 3 parallax layers). Lightens itself automatically on slow devices. ---------- */
+(()=>{
+  const c=document.getElementById('sky'),x=c.getContext('2d',{alpha:false}),root=document.documentElement;
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let low=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4;
+  let W,H,D,stars=[],shoots=[],mx=0,my=0,tx=0,ty=0,boost=0,rings=[],dirty=true;
+  const layers=[{n:.00012,s:.5,p:6},{n:.00007,s:.9,p:14},{n:.00003,s:1.5,p:28}];
+  /* each star colour is drawn once to a tiny sprite, so a frame is just drawImage calls (no paths, no colour parsing) */
+  const mk=h=>{const s=document.createElement('canvas');s.width=s.height=16;const g=s.getContext('2d');g.fillStyle=h?`hsl(${h} 90% 85%)`:'#fff';g.beginPath();g.arc(8,8,7.5,0,6.283);g.fill();return s};
+  const spr={0:mk(0),220:mk(220),275:mk(275)};
+  root.classList.toggle('lowfx',low);if(low)root.dataset.low='1';
+  function size(){
+    D=low?1:Math.min(devicePixelRatio||1,1.5);W=innerWidth;H=innerHeight;
+    c.width=Math.round(W*D);c.height=Math.round(H*D);x.setTransform(D,0,0,D,0,0);x.imageSmoothingQuality='low';
+    stars=[];const k=low?1:2;
+    layers.forEach((L,i)=>{
+      const n=Math.round(W*H*L.n*k);
+      for(let j=0;j<n;j++){
+        const h=Math.random()<.18?(Math.random()<.5?220:275):0;
+        stars.push({x:Math.random()*W,y:Math.random()*H,r:L.s*(.5+Math.random()*.7),l:i,p:L.p,t:Math.random()*6.28,sp:.4+Math.random()*1.4,i:spr[h]});
+      }
+    });
+    dirty=true;
+  }
+  let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(size,150)});size();
+  function goLow(){low=true;root.dataset.low='1';root.classList.add('lowfx');shoots=[];size()}
+  addEventListener('nebula-pulse',e=>{boost=Math.min(1.6,boost+e.detail);if(!reduce&&!low&&!root.classList.contains('calm'))rings.push({r:10,a:.3*e.detail})});
+  addEventListener('pointermove',e=>{tx=(e.clientX/W-.5);ty=(e.clientY/H-.5)},{passive:true});
+  addEventListener('deviceorientation',e=>{if(e.gamma!=null){tx=e.gamma/60;ty=(e.beta-45)/90}},{passive:true});
+  function shoot(){
+    const a=Math.PI*(.18+Math.random()*.15),v=9+Math.random()*7;
+    shoots.push({x:Math.random()*W*.9,y:Math.random()*H*.4,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1});
+  }
+  let last=0,nextShoot=2500,n=0,slow=0;
+  function frame(t){
+    requestAnimationFrame(frame);
+    if(root.classList.contains('nostars'))return;
+    const el=t-last;if(el<(low?33:14))return;   /* ~30fps on low-end, ~60 otherwise */
+    const dt=Math.min(el,50);last=t;
+    /* measure the first couple of seconds; if the device can't hold ~37fps, switch to low mode for good */
+    if(!low&&n<150){n++;if(n>30)slow+=dt;if(n===150&&slow/120>27)goLow()}
+    const moving=Math.abs(tx-mx)>.0004||Math.abs(ty-my)>.0004;
+    mx+=(tx-mx)*.05;my+=(ty-my)*.05;boost*=.95;
+    const live=!low&&!reduce&&!root.classList.contains('calm');
+    if(!live&&!dirty&&!moving&&boost<.02&&!rings.length)return;   /* nothing changed: skip the redraw */
+    dirty=false;
+    x.clearRect(0,0,W,H);
+    for(const s of stars){
+      const tw=live?.55+.45*Math.sin(t*.001*s.sp+s.t):1;
+      const px=(s.x-mx*s.p+W*2)%W,py=(s.y-my*s.p+H*2)%H-boost*s.p*.5;
+      const a=Math.min(1,tw*(.45+s.l*.25)*(1+boost*.8)),r=s.r*(1+boost*.4);
+      x.globalAlpha=a;x.drawImage(s.i,px-r,py-r,r*2,r*2);
+      if(live&&s.l===2&&s.r>1.3){const g=s.r*3.2;x.globalAlpha=a*.18;x.drawImage(s.i,px-g,py-g,g*2,g*2)}
+    }
+    if(live){
+      nextShoot-=dt;if(nextShoot<0){shoot();nextShoot=1800+Math.random()*3800}
+      for(let i=shoots.length-1;i>=0;i--){
+        const m=shoots[i];m.x+=m.vx;m.y+=m.vy;m.life-=.018;
+        if(m.life<=0){shoots.splice(i,1);continue}
+        const g=x.createLinearGradient(m.x,m.y,m.x-m.vx*9,m.y-m.vy*9);
+        g.addColorStop(0,`rgba(255,255,255,${m.life})`);g.addColorStop(1,'rgba(255,255,255,0)');
+        x.globalAlpha=1;x.strokeStyle=g;x.lineWidth=1.6;x.beginPath();x.moveTo(m.x,m.y);x.lineTo(m.x-m.vx*9,m.y-m.vy*9);x.stroke();
+      }
+    }
+    for(let i=rings.length-1;i>=0;i--){
+      const r=rings[i];r.r+=Math.max(W,H)*.012;r.a-=.008;
+      if(r.a<=0){rings.splice(i,1);continue}
+      x.globalAlpha=r.a;x.strokeStyle='#9fb0ff';x.lineWidth=1.2;x.beginPath();x.arc(W/2,H-50,r.r,0,6.283);x.stroke();
+    }
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+
+<script>
+/* startup watchdog: if the page is still on "connecting" after 8 seconds, say why instead of sitting there */
+(()=>{
+  let last='';
+  addEventListener('error',e=>{if(!last)last=(e.message||'error')+(e.lineno?' (line '+e.lineno+')':'')});
+  addEventListener('unhandledrejection',e=>{if(!last)last=String((e.reason&&e.reason.message)||e.reason||'error')});
+  setTimeout(()=>{
+    const st=document.getElementById('statusTxt'),er=document.getElementById('authErr');
+    if(!st||st.textContent!=='connecting')return;
+    st.textContent='not loaded';
+    if(!er)return;
+    er.textContent=location.protocol==='file:'
+      ?'Open this through a web server (like http://localhost:8000) or your hosting link, not as a plain file.'
+      :!window.__nebulaReady
+        ?"Firebase didn't load. Check your connection or ad blocker, then hard refresh (Ctrl+Shift+R)."+(last?' ['+last+']':'')
+        :'Started, but Firebase never answered. Check your connection, then hard refresh.'+(last?' ['+last+']':'');
+  },8000);
+})();
+</script>
+<script>
+/* ======================================================================
+   EDIT ME: site settings. This block is the only place you need to touch for these.
+   Save the file and upload / deploy it again for changes to go live.
+   ====================================================================== */
+window.ZC={
+  /* MAINTENANCE MODE. true = nobody can log in or sign up, not even people whose login was saved on their device.
+     Saved logins are NOT deleted: set this back to false, deploy again, and everyone is let straight back in. */
+  maintenance:false,
+  maintenanceTitle:"down for maintenance",
+  maintenanceText:"we're fixing a few things. zahru chat will be back soon.",
+
+  /* ANNOUNCEMENTS. This window opens every time zahru chat is opened (and from the megaphone in the header).
+     Add, remove or reorder entries, newest first. "date" can be empty "". Plain text only; new lines work.
+     An empty list  announcements:[]  turns the popup and the megaphone off. */
+  announcements:[
+    {title:"zahru chat v2 is out now", date:"december 22, 2026", text:"zahu chat v2 is finally out, with new features, and more!"},
+    {title:"urgent", date:"", text:"firebase is threatening to take this down, so if its unavailable then i will flip the maintenance mode on."}
+  ]
+};
+(()=>{
+  const Z=window.ZC,$=id=>document.getElementById(id);
+  if(Z.maintenance){
+    $('maintTitle').textContent=Z.maintenanceTitle||'down for maintenance';
+    $('maintText').textContent=Z.maintenanceText||'';
+    $('maint').hidden=false;$('annBtn').hidden=true;
+    return;
+  }
+  const list=Array.isArray(Z.announcements)?Z.announcements.filter(a=>a&&(a.title||a.text)):[];
+  const ann=$('ann'),btn=$('annBtn'),box=$('annList');
+  if(!list.length){btn.hidden=true;return}
+  list.forEach(a=>{
+    const el=document.createElement('div');el.className='an';
+    const h=document.createElement('h4');h.textContent=a.title||'';el.append(h);
+    if(a.date){const d=document.createElement('small');d.textContent=a.date;el.append(d)}
+    if(a.text){const t=document.createElement('p');t.textContent=a.text;el.append(t)}
+    box.append(el);
+  });
+  const open=()=>{ann.classList.add('open');ann.setAttribute('aria-hidden','false');$('annGo').focus({preventScroll:true})};
+  const close=()=>{ann.classList.remove('open');ann.setAttribute('aria-hidden','true')};
+  btn.onclick=open;$('annClose').onclick=close;$('annGo').onclick=close;
+  ann.addEventListener('click',e=>{if(e.target===ann)close()});
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&ann.classList.contains('open'))close()});
+  setTimeout(open,350);
+})();
+</script>
+<script>
+/* auth tabs: standalone so they work even if the firebase scripts are slow or blocked */
+(()=>{
+  const t=document.getElementById('tabs'),g=document.getElementById('authGo'),
+        p=document.getElementById('passIn'),e=document.getElementById('authErr');
+  t.addEventListener('click',ev=>{
+    const b=ev.target.closest('button[data-m]');if(!b)return;
+    const up=b.dataset.m==='up';
+    t.classList.toggle('up',up);
+    t.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+    g.textContent=up?'create account':'sign in';
+    p.autocomplete=up?'new-password':'current-password';
+    p.placeholder=up?'choose a password (8+ characters)':'password';
+    e.textContent='';
+  });
+  /* if the firebase module never loaded, say so instead of silently reloading the page */
+  document.getElementById('authForm').addEventListener('submit',ev=>{
+    ev.preventDefault();
+    if(!window.__nebulaReady){
+      e.textContent=location.protocol==='file:'
+        ?'Open this through a web server (like http://localhost:8000), not as a plain file.'
+        :"Firebase didn't load. Check your connection or ad blocker, then refresh.";
+    }
+  });
+})();
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,updateProfile,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,limit,getFirestore,collection,addDoc,query,orderBy,limitToLast,onSnapshot,serverTimestamp,doc,getDoc,setDoc,updateDoc,deleteDoc,deleteField,Timestamp,where,getDocs,writeBatch,increment} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ====== Firebase web config ====== */
+const firebaseConfig = {
+  apiKey: "AIzaSyDrFcILV0_e_-I82GByvtCm-ggbNSYpW5Y",
+  authDomain: "zahruchat.firebaseapp.com",
+  projectId: "zahruchat",
+  storageBucket: "zahruchat.firebasestorage.app",
+  messagingSenderId: "846508565541",
+  appId: "1:846508565541:web:3210e99da1e36e6941cbcc"
+};
+/* ===== EDIT ME: the text shown under the zahru chat logo on the log in screen ===== */
+const LOGIN_TAGLINE = "a quiet room under the stars";
+/* ===== EDIT ME: channels. "id" is the database room/channel id (keep ids simple: letters, numbers, dashes). "global" is your original room. ===== */
+const TEXT_CHANNELS = [{id:"global",name:"general"},{id:"off-topic",name:"off-topic"},{id:"media",name:"media"}];
+const VOICE_CHANNELS = [{id:"lounge",name:"lounge"},{id:"gaming",name:"gaming"},{id:"chill",name:"chill"}];
+const VC_MAX = 8;   /* people per voice channel. Voice is peer to peer, so every extra person adds load for everyone */
+/* ===== EDIT ME: WebRTC servers. STUN is free and works for most people. Add a TURN server for people behind strict networks (see the notes). ===== */
+const ICE_SERVERS = [
+  {urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}
+  /* ,{urls:"turn:YOUR_TURN_HOST:3478",username:"YOUR_USER",credential:"YOUR_PASSWORD"} */
+];
+/* flat line icons (inline svg) */
+const IC={"x": "<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg>", "plus": "<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>", "menu": "<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h16M4 12h16M4 17h16\"/></svg>", "reply": "<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9 14L4 9l5-5\"/><path d=\"M4 9h10a6 6 0 0 1 6 6v3\"/></svg>", "spk": "<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M11 5L6 9H3v6h3l5 4z\"/><path d=\"M15.5 8.5a5 5 0 0 1 0 7\"/><path d=\"M18.5 5.5a9 9 0 0 1 0 13\"/></svg>", "micoff": "<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z\"/><path d=\"M6 11a6 6 0 0 0 12 0M12 17v4\"/><path d=\"M4 4l16 16\"/></svg>"};
+IC.phone='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>';
+IC.at='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg>';
+let ROOM = "global";
+const DECOS=["glow","gold","nebula","frost","double","ember","rose","eclipse","aurora"];
+const PLATES=['p_star','p_nebula','p_aurora','p_ember','p_gold','p_comet'];
+const BOOT=Date.now(),bootAt=()=>BOOT+skew-10000;
+/* ===== EDIT ME: channel messages older than this many days get deleted (never DMs). keep the same number in firestore.rules ===== */
+const MSG_DAYS=7;
+/* direct messages: DMID is the open conversation (null = a normal channel), convs is the list of my conversations */
+let DMID=null,DMPEER="",convs={};
+/* HOME = in the direct messages section with no conversation open. lastDm = where the dm button takes you back to */
+let HOME=false,lastDm="";
+const roomCol=sub=>DMID?collection(db,"dms",DMID,sub):collection(db,"rooms",ROOM,sub);
+
+/* ====== Last.fm ======
+   Paste your API key (NOT the shared secret) between the quotes. Free: https://www.last.fm/api/account/create
+   Anyone who views this page can see the key. Left empty, profiles still link to Last.fm, without "now playing". */
+const LASTFM_API_KEY = "";
+
+const $=id=>document.getElementById(id);
+const ZC=window.ZC||{};   /* the settings block near the top of the page */
+const FM_NAME=/^[A-Za-z0-9_-]{2,15}$/;
+const LB_NAME=/^[^\/?#%]{1,64}$/;
+$('tagline').textContent=LOGIN_TAGLINE;
+const feed=$('feed'),box=$('box'),send=$('send'),gate=$('gate'),note=$('note');
+const showNote=t=>{note.textContent=t;note.style.display='block';clearTimeout(showNote.t);showNote.t=setTimeout(()=>{note.style.display='none'},6000)};
+const setLive=(on,txt)=>{$('status').classList.toggle('live',on);$('statusTxt').textContent=txt};
+
+if(firebaseConfig.apiKey==="YOUR_API_KEY") showNote("Add your Firebase config at the top of the script to go live.");
+
+window.__nebulaReady=true;
+const SUFFIX="@nebula.chat"; // usernames become internal emails, so Firebase handles hashing and sessions
+const EMPTY='<div class="empty" id="empty">quiet out here.<br>say something first.</div>';
+let newest=0,uid=null,name="",db,auth,unsub=null,ready=false,creating=false;
+
+try{
+  const app=initializeApp(firebaseConfig);
+  auth=getAuth(app);db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+  onAuthStateChanged(auth,u=>{
+    /* maintenance mode: do nothing at all. A saved login stays saved (it is not signed out), it just is not used until maintenance is off. */
+    if(ZC.maintenance){setLive(false,"maintenance");return}
+    if(u){if(!creating)enter(u)}
+    else{unwatchMine();uid=null;name="";stop();$('sbtn').hidden=true;gate.classList.remove('off');setLive(false,"signed out")}
+  });
+}catch(e){console.error(e);setLive(false,"offline")}
+
+function enter(u){
+  uid=u.uid;name=u.displayName||u.email.split("@")[0];
+  $('sbtn').hidden=false;gate.classList.add('off');watchMine(u);
+}
+
+/* auth form */
+const tabs=$('tabs'),err=$('authErr'),go=$('authGo'),form=$('authForm');
+const isUp=()=>tabs.classList.contains('up');
+const fail=t=>{err.textContent=t;form.classList.remove('shake');void form.offsetWidth;form.classList.add('shake')};
+const MSG={
+  "auth/invalid-credential":"Wrong username or password.",
+  "auth/user-not-found":"Wrong username or password.",
+  "auth/wrong-password":"Wrong username or password.",
+  "auth/email-already-in-use":"That username is taken. Try another.",
+  "auth/weak-password":"Use a stronger password (8+ characters).",
+  "auth/too-many-requests":"Too many attempts. Wait a minute and try again.",
+  "auth/admin-restricted-operation":"Sign-ups are turned off. Enable \"create (sign-up)\" in Firebase Authentication settings.",
+  "auth/operation-not-allowed":"Enable Email/Password sign-in in the Firebase console.",
+  "auth/configuration-not-found":"Enable Email/Password sign-in in the Firebase console.",
+  "auth/invalid-email":"That username can't be used. Try letters and numbers only.",
+  "auth/api-key-not-valid.-please-pass-a-valid-api-key.":"The Firebase API key is invalid.",
+  "auth/network-request-failed":"Network error. Check your connection."
+};
+form.addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(!auth)return fail("Firebase isn't configured yet.");
+  if(ZC.maintenance)return fail("zahru chat is down for maintenance.");
+  const u=$('userIn').value.trim(),p=$('passIn').value;
+  if(!/^[A-Za-z0-9_]{3,20}$/.test(u))return fail("Usernames use 3-20 letters, numbers or underscores.");
+  if(p.length<8)return fail("Use a password with at least 8 characters.");
+  go.disabled=true;err.textContent='';
+  const email=u.toLowerCase()+SUFFIX;
+  try{
+    if(isUp()){
+      creating=true; // hold the app back until the display name + profile doc exist
+      const c=await createUserWithEmailAndPassword(auth,email,p);
+      await updateProfile(c.user,{displayName:u});
+      await c.user.getIdToken(true); // refresh so the display name is in the token the rules check
+      try{await ensureProfile(c.user,u)}catch(e2){console.error(e2);showNote("Account created, but your profile couldn't be saved. Check your Firestore rules.")}
+      creating=false;enter(c.user);
+    }else await signInWithEmailAndPassword(auth,email,p);
+    $('passIn').value='';
+  }catch(x){
+    console.error(x);creating=false;
+    if(auth.currentUser&&!uid)enter(auth.currentUser); // account exists but a later step failed: still let them in
+    fail(MSG[x.code]||("Something went wrong ("+(x.code||x.message)+")."))}
+  go.disabled=false;
+});
+$('out').addEventListener('click',()=>{
+  stopTyping();stopBeat();closeProf();closePage();
+  Promise.all([leave(),leaveVoice(),endCall(true)]).then(()=>signOut(auth));
+});
+
+/* ban + mute: moderation/{uid} = {banned, muted, mutedUntil, by, at}. The database rules enforce it; this is the screen side. */
+let hiddenM={},myMod={},mods={},mineUnsub=null,modsUnsub=null,wasMuted=false;
+const isOwner=id=>!!id&&rankOf(id).toLowerCase()==='owner';
+const mutedNow=m=>!!(m&&m.muted===true&&(!m.mutedUntil||m.mutedUntil.toMillis()>nowS()));
+function watchMine(u){
+  unwatchMine();
+  let started=false,wasBanned=false;
+  const begin=()=>{
+    started=true;setLive(true,"online");listen();startBeat();linkDevice(u);
+    if(u.displayName)ensureProfile(u,u.displayName).catch(console.error);
+  };
+  mineUnsub=onSnapshot(doc(db,"moderation",u.uid),sn=>{
+    myMod=sn.data()||{};
+    const ban=myMod.banned===true;
+    $('banned').hidden=!ban;
+    if(ban){stopTyping();stop();started=false;setLive(false,"banned")}
+    else if(!started||wasBanned)begin();
+    wasBanned=ban;applyMute();
+  },e=>{console.error(e);if(!started)begin()});   /* older rules without this collection: carry on */
+}
+function unwatchMine(){if(mineUnsub)mineUnsub();mineUnsub=null;myMod={};$('banned').hidden=true;applyMute()}
+/* owners also watch everyone's status; starts and stops as their rank changes */
+function watchMods(){
+  if(isOwner(uid)&&!modsUnsub){
+    modsUnsub=onSnapshot(collection(db,"moderation"),sn=>{
+      mods={};sn.forEach(d=>mods[d.id]=d.data());
+      Object.keys(mods).forEach(id=>{   /* bans made before this existed: save the name, then remove the profile */
+        if(!mods[id].banned){purged.delete(id);sweep.delete(id)}
+        else if((userName[id]||pres[id])&&!purged.has(id)&&!sweep.has(id)){sweep.add(id);saveMod(id,{banned:true,name:mods[id].name||userName[id]||''}).then(ok=>ok&&purgeAccount(id))}
+      });
+      if(prof.classList.contains('open'))paintProf();
+      if(panel.classList.contains('open'))renderMembers();
+    },e=>{console.error(e);showNote("couldn't load bans and mutes. publish the new rules.")});
+  }else if(!isOwner(uid)&&modsUnsub)stopMods();
+}
+function stopMods(){if(modsUnsub)modsUnsub();modsUnsub=null;mods={}}
+const isHidden=id=>{const h=hiddenM[id];return !!h&&(!h.until||h.until.toMillis()>nowS())};
+async function purgeMessages(id){
+  for(const c of TEXT_CHANNELS){
+    const sn=await getDocs(query(collection(db,"rooms",c.id,"messages"),where("uid","==",id)));
+    for(let i=0;i<sn.docs.length;i+=400){
+      const b=writeBatch(db);sn.docs.slice(i,i+400).forEach(d=>b.delete(d.ref));await b.commit();
+    }
+  }
+}
+/* after a ban, mute, unban or unmute: update the public hide marker, then remove their channel messages */
+async function applyHidden(id,m){
+  const ref=doc(db,"hidden",id);
+  if(!m.banned&&!m.muted)return deleteDoc(ref);
+  await setDoc(ref,{until:m.banned?null:m.mutedUntil});
+  await purgeMessages(id);
+}
+const modLabel=id=>{const m=mods[id];return !m?'':m.banned?'banned':mutedNow(m)?'muted':''};
+
+/* alt detection: a random id kept in this browser; deviceLinks/{uid}_{device} records each account that signs in with it */
+let memDevice="";
+function deviceId(){
+  const make=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+  try{let d=localStorage.getItem('zc_device');if(!d){d=make();localStorage.setItem('zc_device',d)}return d}
+  catch(e){return memDevice||(memDevice=make())}
+}
+let linked=Promise.resolve();
+function linkDevice(u){
+  const device=deviceId();
+  linked=setDoc(doc(db,"deviceLinks",u.uid+'_'+device),{uid:u.uid,device,name:u.displayName||u.email.split('@')[0],ts:serverTimestamp()}).catch(e=>console.error(e));
+}
+const linksWhere=async(k,v)=>(await getDocs(query(collection(db,"deviceLinks"),where(k,"==",v)))).docs.map(d=>d.data());
+async function paintDevice(){
+  const el=$('devList');el.textContent='checking...';
+  try{await linked;el.textContent=(await linksWhere('device',deviceId())).map(x=>x.name).sort().join(', ')||'none recorded yet'}
+  catch(e){console.error(e);el.textContent="couldn't load this."}
+}
+/* owners: every other account that shares a device with this member */
+async function paintAlts(id){
+  const show=isOwner(uid)&&id!==uid;$('altBox').hidden=!show;if(!show)return;
+  const el=$('altList');el.textContent='checking...';
+  try{
+    const names=new Map();
+    for(const l of await linksWhere('uid',id))
+      for(const x of await linksWhere('device',l.device))if(x.uid!==id)names.set(x.uid,x.name);
+    if(profId===id)el.textContent=[...names.values()].sort().join(', ')||'none found';
+  }catch(e){console.error(e);if(profId===id)el.textContent="couldn't load this."}
+}
+
+/* profiles + realtime listeners */
+async function ensureProfile(user,nm){
+  const ref=doc(db,"users",user.uid),snap=await getDoc(ref);
+  if(!snap.exists())await setDoc(ref,{name:nm,rank:"member",createdAt:serverTimestamp()});
+  else if(snap.data().name!==nm)await updateDoc(ref,{name:nm});
+}
+async function sweepOld(){
+  const key='zchat_sweep';
+  try{if(Date.now()-(+localStorage.getItem(key)||0)<86400000)return;localStorage.setItem(key,Date.now())}catch(e){}
+  const cut=Timestamp.fromMillis(nowS()-MSG_DAYS*86400000-3600000);
+  for(const c of TEXT_CHANNELS){   /* rooms only, so dms are never touched */
+    const sn=await getDocs(query(collection(db,"rooms",c.id,"messages"),where("ts","<",cut),orderBy("ts"),limit(200)));
+    if(sn.empty)continue;
+    const b=writeBatch(db);sn.docs.forEach(d=>b.delete(d.ref));await b.commit();
+  }
+}
+function listen(){
+  if(unsub||!db)return;
+  setTimeout(()=>{if(uid)sweepOld().catch(e=>console.error(e))},8000);
+  const subs=[],soft=e=>console.error(e);
+  subs.push(onSnapshot(doc(db,"wallets",uid),sn=>{wallet=sn.data({serverTimestamps:"estimate"})||null;walletOk=true;paintQuests()},soft));
+  subs.push(onSnapshot(collection(db,"quests"),sn=>{extraQuests={};sn.forEach(d=>{const q=d.data();extraQuests[d.id]=[q.label,q.type,q.goal,q.pay]});paintQuests()},soft));
+  subs.push(onSnapshot(collection(db,"ranks"),sn=>{ranks={};sn.forEach(d=>ranks[d.id]=d.data());refreshAll()},soft));
+  subs.push(onSnapshot(collection(db,"users"),sn=>{
+    sn.docChanges().forEach(c=>{
+      const id=c.doc.id;
+      if(c.type==="removed"){delete userRank[id];delete userName[id];delete userPhoto[id];delete userDeco[id];delete userPlate[id];delete userBio[id];delete userStatus[id];delete userStText[id];delete userJoined[id];delete userFm[id];delete userLb[id]}
+      else{
+        const u=c.doc.data({serverTimestamps:"estimate"});
+        userRank[id]=u.rank||"member";userName[id]=u.name||"";userPhoto[id]=u.photo||"";
+        userBio[id]=u.bio||"";userDeco[id]=DECOS.includes(u.deco)?u.deco:"";userPlate[id]=PLATES.includes(u.plate)?u.plate:"";userFm[id]=FM_NAME.test(u.lastfm||"")?u.lastfm:"";userLb[id]=LB_NAME.test(u.lbz||"")?u.lbz:"";userStatus[id]=u.status||"online";userStText[id]=u.statusText||"";
+        userJoined[id]=u.createdAt&&u.createdAt.toMillis?u.createdAt.toMillis():0;
+      }
+    });
+    refreshAll();
+  },soft));
+  subs.push(onSnapshot(collection(db,"presence"),sn=>{
+    sn.docChanges().forEach(c=>{
+      const id=c.doc.id;
+      if(c.type==="removed"){delete pres[id];return}
+      const x=c.doc.data({serverTimestamps:"estimate"}),ts=x.ts&&x.ts.toMillis?x.ts.toMillis():Date.now();
+      pres[id]={ts,idle:!!x.idle,off:!!x.off};
+      if(id===uid&&!c.doc.metadata.hasPendingWrites)skew=ts-Date.now();   /* keep "online" honest if this device's clock is off */
+    });
+    queueSide();
+  },soft));
+  subs.push(onSnapshot(collection(db,"hidden"),sn=>{
+    hiddenM={};sn.forEach(d=>hiddenM[d.id]=d.data());
+    queueSide();if(panel.classList.contains('open'))renderMembers();
+  },soft));
+  VOICE_CHANNELS.forEach(c=>subs.push(onSnapshot(collection(db,"voice",c.id,"members"),sn=>{
+    const r={};sn.forEach(d=>{const x=d.data({serverTimestamps:"estimate"});r[d.id]={name:x.name||"",mic:x.mic!==false,ts:x.ts&&x.ts.toMillis?x.ts.toMillis():Date.now()}});
+    vcRoster[c.id]=r;onRoster(c.id);
+  },e=>{console.error(e);showNote("voice channels need the new rules. publish them.")})));
+  {
+    let init=true;
+    subs.push(onSnapshot(query(collection(db,"dms"),where("members","array-contains",uid)),sn=>{
+      const first=init;init=false;
+      sn.docChanges().forEach(c=>{
+        const id=c.doc.id;
+        if(c.type==="removed"){delete convs[id];return}
+        const x=c.doc.data({serverTimestamps:"estimate"}),peer=(x.members||[]).find(m=>m!==uid)||"";
+        const ts=x.lastTs&&x.lastTs.toMillis?x.lastTs.toMillis():Date.now(),had=convs[id];
+        convs[id]={peer,ts,from:x.lastFrom||""};
+        if(DMID===id){if(!document.hidden)dmSeen(id)}
+        else if(!first&&ts>bootAt()&&x.lastFrom&&x.lastFrom!==uid&&ts>(had?had.ts:0))dmPing(id,peer);
+      });
+      renderChans();
+    },e=>{console.error(e);showNote("direct messages need the new rules. publish them.")}));
+  }
+  subs.push(onSnapshot(callDoc(uid),onCallDoc,e=>{console.error(e);showNote("dm calls need the new rules. publish them.")}));
+  subRoom();renderChans();paintComposer();
+  unsub=()=>{subs.forEach(f=>f());roomOff()};
+}
+/* text channel subscriptions (typing + messages) live here so switching channels can swap them */
+let roomSubs=[],reads={},lastOther=0,myRead=0,readAt=0,readT=null;
+function roomOff(){roomSubs.forEach(f=>f());roomSubs=[];reads={};lastOther=0;myRead=0;clearTimeout(readT)}
+function subRoom(){
+  roomOff();const soft=e=>console.error(e);
+  roomSubs.push(onSnapshot(roomCol("typing"),sn=>{
+    typers={};
+    sn.forEach(d=>{if(d.id===uid)return;const x=d.data({serverTimestamps:"estimate"});typers[d.id]={name:x.name,at:x.ts&&x.ts.toMillis?x.ts.toMillis():Date.now()}});
+    renderTyping();
+  },soft));
+  /* read receipts: reads/{uid} holds the server time each person last had this chat open at the bottom */
+  roomSubs.push(onSnapshot(roomCol("reads"),sn=>{
+    reads={};
+    sn.forEach(d=>{const x=d.data({serverTimestamps:"estimate"});if(x.ts&&x.ts.toMillis)reads[d.id]={name:x.name,at:x.ts.toMillis()}});
+    renderReceipts();
+  },soft));
+  const q=query(roomCol("messages"),orderBy("ts"),limitToLast(50));
+  roomSubs.push(onSnapshot(q,snap=>{
+    const first=!ready;ready=true;const all=snap.docChanges(),n=all.length,from=Math.max(0,n-8);
+    /* only messages newer than what was there on load can notify: deleting one makes an older one reappear as "added" */
+    const since=newest;
+    all.forEach(ch=>{
+      if(ch.type!=="added")return;
+      const d=ch.doc.data({serverTimestamps:"estimate"}),t=d.ts&&d.ts.toMillis?d.ts.toMillis():0;
+      if(t>newest)newest=t;
+      if(d.uid!==uid&&t>lastOther)lastOther=t;
+      if(!first&&t>since&&t>bootAt()&&d.uid!==uid){
+        if(d.replyTo&&d.replyTo.uid===uid)setTimeout(()=>onReply(ch.doc.id,d),0);
+        else setTimeout(()=>onReply(ch.doc.id,d,' messaged you'),0);   /* any new message from someone else, dm or channel */
+      }
+    });
+    all.forEach((ch,k)=>{
+      if(ch.type==="added")add(ch.doc.id,ch.doc.data({serverTimestamps:"estimate"}),first&&k>=from?(k-from)*55:0,!first,first&&k<from);
+      else if(ch.type==="modified"){   /* the server stamped a message we just sent: keep its real time for receipts */
+        const el=feed.querySelector('[data-id="'+ch.doc.id+'"]'),x=ch.doc.data({serverTimestamps:"estimate"});
+        if(el&&x.ts&&x.ts.toMillis)el.dataset.ts=x.ts.toMillis();
+        const p=el&&el.querySelector('.poll');if(p)paintPoll(p,ch.doc.id,x);
+      }
+      else if(ch.type==="removed"){
+        const el=feed.querySelector('[data-id="'+ch.doc.id+'"]');
+        if(el){el.classList.add('out');setTimeout(()=>{if(el.isConnected)removeMsg(el)},450)}
+      }
+    });
+    if(first){pinned=true;follow()}
+    renderReceipts();markRead();
+  },e=>{console.error(e);setLive(false,"offline");showNote("Can't read messages. Check your Firestore rules.")}));
+}
+
+function stop(){if(unsub)unsub();unsub=null;roomOff();DMID=null;DMPEER="";HOME=false;lastDm="";convs={};document.body.classList.remove('dm','dmhome');$('chName').textContent='';leaveVoice();vcRoster={};ready=false;ranks={};userRank={};userName={};userPhoto={};userBio={};userDeco={};banners={};extraQuests={};hub='';$('hub').hidden=true;wallet=null;walletOk=false;userStatus={};userStText={};userJoined={};pres={};typers={};nextAt=0;stopBeat();renderTyping();closePanel();closeProf();closePage();clearReply();side.classList.remove('open');sbody.textContent='';lastSig='';$('mem').hidden=true;feed.innerHTML=EMPTY;pinned=true;lastTop=0;userFm={};newest=0;clearAlerts();stopMods();endCall(true);$('callBtn').hidden=true}
+
+const hue=s=>{let h=0;for(const ch of s)h=(h*31+ch.charCodeAt(0))%360;return h};
+let userFm={},ranks={},userRank={},userName={},userPhoto={},typers={},userBio={},userLb={},userDeco={},userPlate={},userStatus={},userStText={},userJoined={},pres={};
+const rankOf=id=>userRank[id]||"member";
+const flag=(r,k)=>!!r&&String(r[k]).toLowerCase()==='true';   /* same test as the database rules */
+const canDel=()=>!!uid&&flag(ranks[rankOf(uid)],'canDelete');
+const PHOTO_OK=/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+\/=]+$/;
+const photoOf=id=>{const p=userPhoto[id];return p&&PHOTO_OK.test(p)?p:""};
+function paintAv(el,id,label){
+  if(!el)return;
+  const p=photoOf(id),k=(p?p.length+p.slice(-24):'t')+'|'+(label||'')+'|'+id+'|'+(userDeco[id]||'');
+  if(el._k===k)return;el._k=k;
+  el.dataset.deco=userDeco[id]||'';
+  el.style.backgroundImage=p?'url("'+p+'")':"";
+  el.style.setProperty('--h',hue(id||label||""));
+  el.textContent=p?"":((label||"?").trim()[0]||"?");
+}
+/* banners live in their own collection and are only read when a card is opened */
+let banners={};
+async function paintBanner(el,id){
+  el.dataset.id=id;
+  if(!banners[id])banners[id]=getDoc(doc(db,"banners",id)).then(s=>(s.data()||{}).img||'').catch(e=>{console.error(e);delete banners[id];return ''});
+  const img=await banners[id];
+  if(el.dataset.id!==id)return;
+  el.hidden=!img;el.style.backgroundImage=img?'url("'+img+'")':'';
+}
+function toBanner(file){
+  return new Promise((ok,no)=>{
+    const img=new Image(),url=URL.createObjectURL(file);
+    img.onload=()=>{
+      URL.revokeObjectURL(url);
+      const c=document.createElement('canvas');c.width=600;c.height=200;
+      const k=Math.max(600/img.width,200/img.height),w=img.width*k,h=img.height*k;
+      c.getContext('2d').drawImage(img,(600-w)/2,(200-h)/2,w,h);
+      for(let q=.8;q>=.3;q-=.1){const d=c.toDataURL('image/jpeg',q);if(d.length<=60000)return ok(d)}
+      no(new Error('too big'));
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);no(new Error('bad image'))};
+    img.src=url;
+  });
+}
+/* coins and quests. the rules check every change, so keep these numbers in step with firestore.rules */
+let wallet=null,walletOk=false,extraQuests={},hub='';
+const QUESTS={chat:['send 10 messages','msgs',10,30],reply:['reply 3 times','replies',3,20],image:['share 1 image','images',1,15],poll:['post 1 poll','polls',1,15]};
+const SHOP={frost:['frost',100],gold:['gold ring',150],double:['double orbit',200],nebula:['nebula pulse',300],ember:['ember ring',150],rose:['rose bloom',150],eclipse:['eclipse',250],aurora:['aurora',350],p_star:['starlight nameplate',100],p_nebula:['nebula nameplate',200],p_aurora:['aurora nameplate',300],p_ember:['ember nameplate',200],p_gold:['gold nameplate',250],p_comet:['comet nameplate',350]};
+const today=()=>Math.floor(nowS()/86400000);
+const owns=d=>!SHOP[d]||!!(wallet&&wallet.owned.includes(d));
+/* posts a channel message and, at most every 15s, pays 2 coins in the same write */
+async function postRoom(ref,room,data){
+  const o=wallet||{coins:0,day:0,owned:[],claimed:[]},ms=o.ts&&o.ts.toMillis?o.ts.toMillis():0;
+  if(walletOk&&nowS()-ms>16000){
+    const day=today(),same=o.day===day,n=(k,add)=>(same?o[k]||0:0)+(add?1:0),b=writeBatch(db);
+    b.set(ref,data);
+    b.set(doc(db,"wallets",uid),{coins:o.coins+2,day,ts:serverTimestamp(),room,last:ref.id,msgs:n('msgs',true),replies:n('replies','replyTo' in data),images:n('images','image' in data),polls:n('polls','poll' in data),claimed:same?o.claimed:[],owned:o.owned});
+    try{return await b.commit()}catch(e){console.error(e)}   /* reward refused: still send the message */
+  }
+  return setDoc(ref,data);
+}
+const walletUp=c=>updateDoc(doc(db,"wallets",uid),c).catch(e=>{console.error(e);showNote("that didn't go through. try again.")});
+function paintQuests(){
+  const w=wallet,same=!!w&&w.day===today(),bal=w?w.coins:0;
+  document.querySelectorAll('.coinBal').forEach(e=>e.textContent=bal+' coins');
+  $('questAdmin').hidden=!isOwner(uid);
+  const row=(label,btn,off,fn)=>{const r=document.createElement('div');r.className='qrow';const s=document.createElement('span');s.textContent=label;const b=document.createElement('button');b.type='button';b.textContent=btn;b.disabled=off;b.onclick=()=>{b.disabled=true;fn()};r.append(s,b);return r};
+  $('questList').replaceChildren(...Object.entries({...QUESTS,...extraQuests}).map(([id,[label,key,goal,pay]])=>{
+    const n=same?Math.min(w[key]||0,goal):0,done=same&&w.claimed.includes(id);
+    const r=row(label+' ('+n+'/'+goal+')',done?'claimed':'claim '+pay,done||n<goal,()=>walletUp({claimed:[...w.claimed,id],coins:w.coins+pay}));
+    if(extraQuests[id]&&isOwner(uid)){const x=document.createElement('button');x.type='button';x.textContent='remove';x.onclick=()=>deleteDoc(doc(db,"quests",id)).catch(e=>{console.error(e);showNote("couldn't remove it.")});r.append(x)}
+    return r;
+  }));
+  $('shopList').replaceChildren(...Object.entries(SHOP).map(([id,[label,price]])=>{
+    const got=!!w&&w.owned.includes(id);
+    const r=row(label,got?'owned':'buy '+price,got||bal<price,()=>walletUp({owned:[...w.owned,id],coins:w.coins-price}));
+    const v=document.createElement('span');v.setAttribute('aria-hidden','true');
+    if(PLATES.includes(id)){v.className='mrow prev';v.dataset.plate=id;v.textContent=name}
+    else{v.className='av';v.dataset.deco=id;v.style.setProperty('--h',hue(uid));v.textContent=(name||'?')[0]}
+    r.prepend(v);return r;
+  }));
+  [...$('decoSel').options,...$('plateSel').options].forEach(o=>o.disabled=!owns(o.value));
+}
+function openHub(t){
+  hub=t;closePage();closeProf();$('chans').classList.remove('open');
+  $('hub').hidden=false;$('hubShop').hidden=t!=='shop';$('hubQuests').hidden=t!=='quests';
+  paintQuests();renderChans();
+}
+function closeHub(){if(!hub)return;hub='';$('hub').hidden=true;renderChans();markRead()}
+function paintPreview(){
+  if(!uid)return;
+  paintAv($('pvAv'),uid,name);
+  const d=$('decoSel').value,st=$('stSel').value,shown=st==='invisible'?'offline':st,txt=$('stTxt').value.trim(),bio=$('bioIn').value.trim(),r=ranks[rankOf(uid)];
+  $('setAv').dataset.deco=d;$('pvAv').dataset.deco=d;
+  $('pvRow').dataset.plate=$('plateSel').value;
+  $('pvSd').dataset.s=shown;$('pvSd2').dataset.s=shown;
+  $('pvName').textContent=name;
+  $('pvName').style.color=(rankOf(uid)!=='member'&&r&&r.color)||`hsl(${hue(uid)} 75% 76%)`;
+  const song=playing(uid);
+  $('pvSt').textContent=song?'\u266a '+songLine(song):txt;$('pvSt').className=song?'st np':'st';
+  $('pvStatus').textContent=txt;$('pvStatus').hidden=!txt;
+  $('pvBio').textContent=bio;$('pvBioBox').hidden=!bio;
+}
+for(const id of ['bioIn','stTxt'])$(id).addEventListener('input',paintPreview);
+for(const id of ['stSel','decoSel','plateSel'])$(id).addEventListener('change',paintPreview);
+function paintMine(){
+  if(!uid)return;
+  paintAv($('me'),uid,name);paintAv($('setAv'),uid,name);
+  $('setName').textContent=name;paintQuests();paintBanner($('setBanner'),uid);$('rmBtn').hidden=!photoOf(uid);paintPreview();
+  $('myName').textContent=name;$('mySt').textContent=userStText[uid]||(userStatus[uid]==='dnd'?'do not disturb':userStatus[uid]||'online');
+  if(prof.classList.contains('open'))paintProf();
+}
+function decorate(m){
+  const id=m.dataset.uid,key=rankOf(id),r=ranks[key],special=key!=="member"&&!!r;
+  const nm=m.querySelector('.nm'),bd=m.querySelector('.rk'),del=m.querySelector('.del');
+  paintAv(m.querySelector('.av'),id,nm.textContent);
+  if(special){
+    const c=r.color||"#8fa0ff";
+    bd.textContent=r.label||key;bd.style.color=c;bd.style.borderColor=c;bd.hidden=false;
+    nm.style.color=c;m.style.setProperty('--rk',c);m.classList.toggle('rkd',!!r.glow);
+  }else{
+    bd.hidden=true;m.classList.remove('rkd');
+    nm.style.color=`hsl(${hue(id||nm.textContent)} 75% 76%)`;
+  }
+  del.hidden=!(DMID?m.dataset.uid===uid:canDel());   /* in a dm you can only delete your own messages */
+}
+const levelOf=id=>(ranks[id]&&Number(ranks[id].level))||0;
+const canManage=()=>!!uid&&flag(ranks[rankOf(uid)],'canManage');
+function refreshAll(){
+  feed.querySelectorAll('.msg').forEach(decorate);
+  follow();   /* rank badges that load late can make messages taller */
+  $('mem').hidden=!canManage();
+  watchMods();
+  paintMine();queueSide();
+  if(DMID)paintComposer();
+  renderChans();
+  if(!canManage())closePanel();else if(panel.classList.contains('open'))renderMembers();
+}
+/* auto scroll: "pinned" remembers whether the reader wants to stay at the bottom. Only scrolling up turns it off,
+   so a burst of messages or a half-finished smooth scroll can't lose it. */
+let pinned=true,lastTop=0;
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+const gap=()=>feed.scrollHeight-feed.scrollTop-feed.clientHeight;
+function follow(smooth=false){
+  if(!pinned)return;
+  feed.scrollTo({top:feed.scrollHeight,behavior:smooth&&!calm.matches&&!document.hidden?'smooth':'instant'});
+}
+feed.addEventListener('scroll',()=>{
+  const t=feed.scrollTop,g=gap();
+  if(g<=2||(g<40&&t>lastTop))pinned=true;
+  else if(t<lastTop-1)pinned=false;
+  lastTop=t;
+},{passive:true});
+/* the feed shrinks when the message box grows, the reply bar opens, or the phone keyboard shows */
+if(window.ResizeObserver)new ResizeObserver(()=>follow()).observe(feed);else addEventListener('resize',()=>follow());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)follow()});
+function removeMsg(el){
+  /* browsers without scroll anchoring would otherwise slide the text while someone reads older messages */
+  const fix=!pinned&&!(window.CSS&&CSS.supports('overflow-anchor','auto'))&&el.getBoundingClientRect().top<feed.getBoundingClientRect().top;
+  const h=fix?el.offsetHeight+6:0;
+  el.remove();regroup();
+  if(!feed.children.length){feed.innerHTML=EMPTY;pinned=true}
+  if(fix)feed.scrollTop-=h;
+  lastTop=feed.scrollTop;
+  follow();
+}
+const fmtWhen=ms=>{
+  const d=new Date(ms),now=new Date(),y=new Date(now-86400000);
+  const t=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit',...(PREFS.clock==='auto'?{}:{hour12:PREFS.clock==='12'})});
+  return d.toDateString()===now.toDateString()?'today at '+t:d.toDateString()===y.toDateString()?'yesterday at '+t:d.toLocaleDateString()+' '+t;
+};
+/* a message joins the one above (no avatar or name) when it's the same person within 7 minutes and isn't a reply */
+function regroup(){
+  let p=null;
+  feed.querySelectorAll('.msg:not(.out)').forEach(m=>{
+    m.classList.toggle('cont',!!p&&!m.dataset.reply&&p.dataset.uid===m.dataset.uid&&m.dataset.ts-p.dataset.ts<420000);
+    p=m;
+  });
+}
+function paintPoll(el,id,d){
+  const v=d.votes||{},total=Object.keys(v).length,ref=doc(roomCol("messages"),id);
+  el.textContent='';
+  const q=document.createElement('b');q.textContent=d.text;el.append(q);
+  d.poll.forEach((label,i)=>{
+    const n=Object.values(v).filter(x=>x===i).length,mine=v[uid]===i;
+    const o=document.createElement('button');o.type='button';o.className='po'+(mine?' on':'');o.setAttribute('aria-pressed',mine);
+    o.style.setProperty('--p',(total?n/total*100:0)+'%');
+    const a=document.createElement('span'),c=document.createElement('span');a.textContent=label;c.textContent=n;o.append(a,c);
+    o.onclick=()=>{if(mutedNow(myMod))return showNote("you're muted.");
+      updateDoc(ref,{['votes.'+uid]:mine?deleteField():i}).catch(e=>{console.error(e);showNote("couldn't vote. publish the new rules.")})};
+    el.append(o);
+  });
+  const t=document.createElement('small');t.textContent=total+(total===1?' vote':' votes');el.append(t);
+}
+function add(id,d,delay=0,live=false,still=false){
+  $('empty')?.remove();
+  lastTop=feed.scrollTop;
+  const me=d.uid===uid;
+  const m=document.createElement('div');m.className='msg'+(me?' me':'')+(live?' fx':'')+(still?' still':'');m.dataset.id=id;m.dataset.uid=d.uid||'';m.dataset.ts=(d.ts&&d.ts.toMillis?d.ts.toMillis():Date.now());
+  const open=()=>openProf(d.uid);
+  const av=document.createElement('div');av.className='av';av.tabIndex=0;av.setAttribute('role','button');av.setAttribute('aria-label','view profile');
+  av.onclick=open;av.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}};
+  const body=document.createElement('div');body.className='body';
+  const w=document.createElement('div');w.className='who';
+  const nm=document.createElement('span');nm.className='nm';nm.textContent=d.name||"anon";nm.onclick=open;
+  const bd=document.createElement('span');bd.className='rk';bd.hidden=true;
+  const tm=document.createElement('span');tm.className='tm';tm.textContent=fmtWhen(+m.dataset.ts);
+  w.append(nm,bd,tm);
+  const bl=document.createElement('div');bl.className='bl';
+  const b=document.createElement('div');b.className='bub';
+  const rt=d.replyTo;
+  if(rt&&rt.id){
+    const q=document.createElement('button');q.type='button';q.className='rq';q.title='jump to message';
+    const qn=document.createElement('b');qn.textContent=rt.name||'anon';
+    const qt=document.createElement('span');qt.textContent=rt.text||'';
+    q.append(qn,qt);q.onclick=()=>jumpTo(rt.id);b.append(q);
+    if(rt.uid&&rt.uid===uid&&!me)m.classList.add('mention');
+  }
+  if(typeof d.image==='string'&&d.image.startsWith('data:image/')){
+    const im=document.createElement('img');im.className='pic';im.src=d.image;im.alt='image';im.loading='lazy';im.decoding='async';
+    im.onload=()=>follow();im.onclick=()=>{if(PREFS.blur&&!im.classList.contains('shown'))return im.classList.add('shown');lb.firstElementChild.src=d.image;lb.classList.add('on')};b.append(im);
+  }
+  if(Array.isArray(d.poll)){const p=document.createElement('div');p.className='poll';paintPoll(p,id,d);b.append(p)}
+  else if(d.text)b.append(document.createTextNode(d.text));
+  const tools=document.createElement('div');tools.className='tools';
+  const rp=document.createElement('button');rp.type='button';rp.className='rp';rp.innerHTML=IC.reply;rp.title='reply';rp.setAttribute('aria-label','reply');
+  rp.onclick=()=>startReply(id,d.name,d.uid,d.text||(d.image?'[image]':''));
+  const del=document.createElement('button');del.type='button';del.className='del';del.innerHTML=IC.x;del.title='delete message';del.hidden=true;
+  del.onclick=()=>deleteDoc(doc(roomCol("messages"),id)).catch(e=>{console.error(e);showNote("couldn't delete that message.")});
+  tools.append(rp,del);bl.append(b,tools);
+  if(delay)m.style.animationDelay=delay+'ms';
+  body.append(w,bl);
+  if(me){const rr=document.createElement('div');rr.className='rr';rr.hidden=true;body.append(rr)}
+  m.append(av,body);
+  feed.insertBefore(m,[...feed.querySelectorAll('.msg')].find(x=>+x.dataset.ts>+m.dataset.ts)||null);decorate(m);if(rt&&rt.id)m.dataset.reply='1';regroup();
+  if(live)window.dispatchEvent(new CustomEvent('nebula-pulse',{detail:me?1:.7}));
+  follow(live);
+}
+
+/* members panel: people with canManage can set ranks below their own (rules enforce it too) */
+const panel=$('panel'),plist=$('plist'),pq=$('pq');
+function openPanel(){
+  panel.classList.add('open');panel.setAttribute('aria-hidden','false');
+  plist.classList.add('fresh');renderMembers();setTimeout(()=>plist.classList.remove('fresh'),1000);
+}
+function closePanel(){panel.classList.remove('open');panel.setAttribute('aria-hidden','true')}
+$('mem').onclick=()=>panel.classList.contains('open')?closePanel():openPanel();
+$('pclose').onclick=closePanel;
+addEventListener('keydown',e=>{if(e.key==='Escape')closePanel()});
+pq.addEventListener('input',renderMembers);
+function renderMembers(){
+  const ae=document.activeElement;
+  if(!canManage()||(plist.contains(ae)&&ae.tagName==='SELECT'))return;
+  const mine=levelOf(rankOf(uid)),f=pq.value.trim().toLowerCase();
+  const opts=[["member","Member",0],...Object.entries(ranks).filter(([k])=>k!=="member"&&levelOf(k)<mine).map(([k,r])=>[k,r.label||k,levelOf(k)])]
+    .sort((a,b)=>a[2]-b[2]);
+  const ids=Object.keys(userName).filter(id=>id!==uid&&!isHidden(id)&&(userName[id]||"").toLowerCase().includes(f))
+    .sort((a,b)=>levelOf(rankOf(b))-levelOf(rankOf(a))||(userName[a]||"").localeCompare(userName[b]||""));
+  plist.textContent="";
+  const bans=isOwner(uid)?Object.keys(mods).filter(id=>mods[id].banned&&(mods[id].name||'').toLowerCase().includes(f)).sort((a,b)=>(mods[a].name||'').localeCompare(mods[b].name||'')):[];
+  const muted=isOwner(uid)?Object.keys(mods).filter(id=>!mods[id].banned&&mutedNow(mods[id])&&(mods[id].name||userName[id]||'').toLowerCase().includes(f)):[];
+  if(!ids.length&&!bans.length&&!muted.length){const n=document.createElement('div');n.className='none';n.textContent='No members found.';plist.append(n);return}
+  ids.forEach((id,i)=>{
+    const key=rankOf(id),r=ranks[key];
+    const row=document.createElement('div');row.className='row';
+    if(plist.classList.contains('fresh'))row.style.animationDelay=Math.min(i*40,480)+'ms';
+    const nm=document.createElement('span');nm.className='pn';nm.textContent=(userName[id]||"unknown")+(isOwner(uid)&&modLabel(id)?' ('+modLabel(id)+')':'');
+    const av=document.createElement('div');av.className='av';av.style.cursor='pointer';av.onclick=()=>openProf(id);paintAv(av,id,userName[id]);
+    const left=document.createElement('div');left.className='pl';left.append(av,nm);row.append(left);
+    if(levelOf(key)<mine){
+      const sel=document.createElement('select');sel.setAttribute('aria-label','Rank for '+nm.textContent);
+      const list=opts.some(o=>o[0]===key)?opts:[...opts,[key,(r&&r.label)||key,levelOf(key)]];
+      list.forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;sel.append(o)});
+      sel.value=key;
+      sel.onchange=()=>{
+        const v=sel.value;sel.blur();
+        updateDoc(doc(db,"users",id),{rank:v}).catch(e=>{console.error(e);showNote("Couldn't change that rank ("+(e.code||e.message)+"). Check your rules.");renderMembers()});
+      };
+      row.append(sel);
+    }else{
+      const b=document.createElement('span');b.className='rk';b.textContent=(r&&r.label)||key;
+      if(r&&r.color){b.style.color=r.color;b.style.borderColor=r.color}else{b.style.color='var(--dim)'}
+      row.append(b);
+    }
+    plist.append(row);
+  });
+  if(muted.length){
+    const h=document.createElement('div');h.className='none';h.style.padding='10px 0 2px';h.textContent='muted \u2014 '+muted.length;plist.append(h);
+    muted.forEach(id=>{
+      const row=document.createElement('div');row.className='row';
+      const nm=document.createElement('span');nm.className='pn';nm.textContent=mods[id].name||userName[id]||'unknown account';
+      const b=document.createElement('button');b.type='button';b.className='ghost';b.textContent='unmute';
+      b.onclick=async()=>{b.disabled=true;if(!await saveMod(id,{muted:false,mutedUntil:null}))b.disabled=false};
+      row.append(nm,b);plist.append(row);
+    });
+  }
+  if(bans.length){
+    const h=document.createElement('div');h.className='none';h.style.padding='10px 0 2px';h.textContent='banned \u2014 '+bans.length;plist.append(h);
+    bans.forEach(id=>{
+      const row=document.createElement('div');row.className='row';
+      const nm=document.createElement('span');nm.className='pn';nm.textContent=mods[id].name||'unknown account';
+      const b=document.createElement('button');b.type='button';b.className='ghost';b.textContent='unban';
+      b.onclick=async()=>{b.disabled=true;if(!await saveMod(id,{banned:false}))b.disabled=false};
+      row.append(nm,b);plist.append(row);
+    });
+  }
+}
+
+/* read receipts. Each person writes reads/{uid} (server time) when the chat is open, in view and scrolled to the bottom.
+   You see "seen by ..." under the newest of YOUR messages that each person has read. Invisible members send no receipts. */
+function markRead(){
+  if(!db||!uid||!ready||!lastOther||lastOther<=myRead)return;
+  if(hub||document.hidden||!document.hasFocus()||gap()>240||userStatus[uid]==='invisible')return;
+  const wait=8000-(Date.now()-readAt);
+  if(wait>0){clearTimeout(readT);readT=setTimeout(markRead,wait+50);return}
+  myRead=lastOther;readAt=Date.now();
+  setDoc(doc(roomCol("reads"),uid),{name,ts:serverTimestamp()}).catch(e=>{console.error(e);myRead=0});
+}
+function renderReceipts(){
+  const mine=[...feed.querySelectorAll('.msg.me:not(.out)')];if(!mine.length)return;
+  const by=new Map();   /* message element -> names of the people whose newest read message is that one */
+  const known=Object.keys(userName).length>0;
+  for(const id in reads){
+    if(id===uid||(known&&!userName[id]))continue;
+    let hit=null;
+    for(const el of mine){if(Number(el.dataset.ts)<=reads[id].at)hit=el;else break}
+    if(hit){if(!by.has(hit))by.set(hit,[]);by.get(hit).push(userName[id]||reads[id].name||'someone')}
+  }
+  let changed=false;
+  for(const el of mine){
+    const rr=el.querySelector('.rr');if(!rr)continue;
+    const n=by.get(el),txt=!n?'':DMID?'seen':'seen by '+(n.length>3?n.slice(0,3).join(', ')+' +'+(n.length-3):n.join(', '));
+    if(rr.textContent!==txt){rr.textContent=txt;rr.title=n&&!DMID?n.join(', '):'';rr.hidden=!txt;changed=true}
+    el.classList.toggle('hasrr',!!txt);
+  }
+  if(changed)follow();
+}
+addEventListener('focus',markRead);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)markRead()});
+feed.addEventListener('scroll',()=>{if(gap()<=240)markRead()},{passive:true});
+
+/* typing indicators: tiny short-lived docs at rooms/{room}/typing/{uid} */
+const typingRef=()=>doc(roomCol("typing"),uid);
+let lastTyped=0,idleT=null;
+function stopTyping(){clearTimeout(idleT);lastTyped=0;if(db&&uid)deleteDoc(typingRef()).catch(()=>{})}
+function bumpTyping(){
+  if(!db||!uid)return;
+  const now=Date.now();
+  if(now-lastTyped>5000){lastTyped=now;setDoc(typingRef(),{name,ts:serverTimestamp()}).catch(()=>{})}
+  clearTimeout(idleT);idleT=setTimeout(stopTyping,6000);
+}
+function renderTyping(){
+  const now=Date.now(),names=Object.values(typers).filter(t=>now-t.at<12000).map(t=>t.name||"someone");
+  const el=$('typing');
+  if(!names.length){el.classList.remove('on');return}
+  $('typingTxt').textContent=names.length===1?names[0]+" is typing":names.length===2?names[0]+" and "+names[1]+" are typing":"several people are typing";
+  el.classList.add('on');
+}
+setInterval(renderTyping,1500);
+addEventListener('pagehide',stopTyping);
+
+/* profile picture: resized to 128px and stored on users/{uid}.photo (no storage plan needed) */
+const prof=$('prof'),profErr=t=>{$('profErr').textContent=t;$('setErr').textContent=t};
+/* your own page: "profile" and "settings" tabs. Other people's profiles (and your preview) are the popup card. */
+const page=$('page');
+function showTab(t){
+  $('tabProfile').hidden=t!=='profile';$('tabSettings').hidden=t!=='settings';
+  $('pageNav').querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  profErr('');
+}
+function openPage(t){
+  if(!uid)return;
+  if(page.hidden){   /* fill the form once, so switching tabs keeps what you've typed */
+    $('stSel').value=userStatus[uid]||'online';$('stTxt').value=userStText[uid]||'';$('fmIn').value=userFm[uid]||'';$('lbIn').value=userLb[uid]||'';$('decoSel').value=userDeco[uid]||'';$('plateSel').value=userPlate[uid]||'';$('bioIn').value=userBio[uid]||'';
+    $('bioCt').textContent=$('bioIn').value.length+'/160';
+  }
+  closeProf();closePanel();$('chans').classList.remove('open');side.classList.remove('open');
+  page.hidden=false;showTab(t);paintDevice();paintMine();paintNotif();paintPrefs();
+}
+function closePage(){page.hidden=true;profErr('')}
+$('pageNav').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+$('pageClose').onclick=closePage;
+$('gear').onclick=()=>openPage('settings');
+$('editBtn').onclick=()=>openPage('profile');
+$('viewCard').onclick=()=>{closePage();openProf(uid)};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!page.hidden)closePage()});
+
+/* settings, saved on this device */
+const DEF={enter:true,compact:false,members:true,stars:true,accent:'star',size:'15.5px',clock:'auto',calm:false,spell:true,blur:false,sound:false};
+const PREFS={...DEF};
+try{Object.assign(PREFS,JSON.parse(localStorage.getItem('zchat_prefs')||'{}'))}catch(e){}
+const OPTS={optEnter:'enter',optCompact:'compact',optMembers:'members',optStars:'stars',optAccent:'accent',optSize:'size',optClock:'clock',optCalm:'calm',optSpell:'spell',optBlur:'blur',optSound:'sound'};
+const ACC={star:['#8fa0ff','#c79bff'],rose:['#ff8fb1','#ffb38f'],mint:['#6dffb0','#6de4ff'],amber:['#ffcf5a','#ff9a6b'],ice:['#9fe8ff','#b8c4ff']};
+function paintPrefs(){for(const id in OPTS){const e=$(id),v=PREFS[OPTS[id]];if(e.type==='checkbox')e.checked=!!v;else e.value=v}}
+function applyPrefs(){
+  document.body.classList.toggle('compact',!!PREFS.compact);
+  document.body.classList.toggle('noside',!PREFS.members);
+  document.documentElement.classList.toggle('nostars',!PREFS.stars);
+  if(PREFS.stars)dispatchEvent(new Event('resize'));
+  const r=document.documentElement,[a,b]=ACC[PREFS.accent]||ACC.star;
+  r.style.setProperty('--acc',a);r.style.setProperty('--acc2',b);r.style.setProperty('--msg',PREFS.size);
+  r.classList.toggle('calm',!!PREFS.calm);r.classList.toggle('lowfx',!!PREFS.calm||r.dataset.low==='1');
+  $('box').spellcheck=!!PREFS.spell;
+  document.body.classList.toggle('blurimg',!!PREFS.blur);
+  document.querySelectorAll('#feed .msg').forEach(m=>{const t=m.querySelector('.tm');if(t)t.textContent=fmtWhen(+m.dataset.ts)});
+}
+function setPref(k,v){PREFS[k]=v;try{localStorage.setItem('zchat_prefs',JSON.stringify(PREFS))}catch(e){}applyPrefs();paintPrefs();follow()}
+for(const id in OPTS)$(id).onchange=e=>{const t=e.target;setPref(OPTS[id],t.type==='checkbox'?t.checked:t.value);if(id==='optSound'&&t.checked)chime()};
+applyPrefs();paintPrefs();
+let actx;
+function chime(){
+  if(!PREFS.sound)return;
+  try{actx=actx||new AudioContext();actx.resume();const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime;
+    o.frequency.value=880;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);
+    o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.25)}catch(e){}
+}
+$('prefReset').onclick=()=>{if($('prefReset').dataset.sure){Object.assign(PREFS,DEF);setPref('enter',true);delete $('prefReset').dataset.sure;$('prefReset').textContent='reset all settings'}else{$('prefReset').dataset.sure=1;$('prefReset').textContent='press again to reset'}};
+$('sizeReset').onclick=()=>{for(const p of ['--lw','--rw','--vh']){try{localStorage.removeItem('zc'+p)}catch(e){}document.documentElement.style.removeProperty(p)}profErr('panel sizes reset.')};
+addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key===','){e.preventDefault();openPage('settings')}
+  else if(e.key==='/'&&page.hidden&&uid&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)){e.preventDefault();$('box').focus()}
+});
+const jump=document.createElement('button');jump.id='jump';jump.type='button';jump.textContent='jump to latest';jump.hidden=true;document.body.append(jump);
+$('feed').addEventListener('scroll',()=>{const f=$('feed'),r=f.getBoundingClientRect();jump.hidden=f.scrollHeight-f.scrollTop-f.clientHeight<400;jump.style.left=r.left+r.width/2+'px';jump.style.top=r.bottom-48+'px'},{passive:true});
+jump.onclick=()=>{const f=$('feed');f.scrollTo({top:f.scrollHeight,behavior:'smooth'})};
+let profId=null;
+const STL={online:"online",idle:"idle",dnd:"do not disturb",offline:"offline"};
+function openProf(id){
+  if(!id)return;
+  profId=id;
+  paintProf();paintAlts(id);prof.classList.add('open');prof.setAttribute('aria-hidden','false');
+  fmRefresh();
+}
+function closeProf(){prof.classList.remove('open');prof.setAttribute('aria-hidden','true');profErr('');profId=null}
+function paintProf(){
+  const id=profId;if(!id)return;
+  const mine=id===uid,nm=mine?name:(userName[id]||"unknown");
+  paintAv($('bigAv'),id,nm);paintBanner($('profBanner'),id);
+  $('profName').textContent=nm;
+  const key=ranks[rankOf(id)]?rankOf(id):"member",r=ranks[key],rk=$('profRank');
+  if(key!=="member"&&r){const c=r.color||'#8fa0ff';rk.textContent=r.label||key;rk.style.color=c;rk.style.borderColor=c;rk.hidden=false}else rk.hidden=true;
+  const st=statusOf(id);$('bigSd').dataset.s=st;
+  let line=STL[st];
+  if(mine&&userStatus[id]==='invisible')line='invisible (you appear offline)';
+  else if(st==='offline'&&userStatus[id]!=='invisible'&&pres[id]&&pres[id].ts>0)line+=' \u00b7 last seen '+ago(nowS()-pres[id].ts);
+  $('profLine').textContent=line;
+  const stt=userStText[id]||'';$('profStatusTxt').textContent=stt;$('profStatusTxt').hidden=!stt;
+  const bio=userBio[id]||'';
+  $('profBio').textContent=bio||'no bio yet.';$('profBio').classList.toggle('dim',!bio);
+  const j=userJoined[id];
+  $('joinBox').hidden=!j;if(j)$('profJoined').textContent=new Date(j).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'});
+  paintFm(id,st);
+  paintMod(id);
+  $('dmBtn').hidden=mine||!userName[id];
+  $('editBtn').hidden=!mine;$('giveBox').hidden=!isOwner(uid);
+}
+function paintMod(id){
+  const show=isOwner(uid)&&id!==uid&&!isOwner(id);
+  $('modBox').hidden=!show;if(!show)return;
+  const m=mods[id]||{},mu=mutedNow(m);
+  $('modState').textContent=m.banned?'banned':mu?(m.mutedUntil?'muted until '+new Date(m.mutedUntil.toMillis()).toLocaleString():'muted until unmuted'):'not banned or muted';
+  $('muteBtn').textContent=mu?'unmute':'mute';$('muteLen').hidden=mu;
+  $('banBtn').textContent=m.banned?'unban':'ban';
+}
+async function saveMod(id,change){
+  const old=mods[id]||{};
+  profErr('saving...');
+  try{
+    const next={banned:old.banned===true,muted:mutedNow(old),mutedUntil:mutedNow(old)?old.mutedUntil||null:null,name:String(old.name||userName[id]||'').slice(0,40),...change};
+    await setDoc(doc(db,"moderation",id),{...next,by:uid,at:serverTimestamp()});
+    try{await applyHidden(id,next);if(profId===id)profErr('')}
+    catch(e){console.error(e);showNote("saved, but couldn't hide them or delete all their messages. publish the new rules.")}
+    return true;
+  }catch(e){console.error(e);if(profId===id)profErr("couldn't do that ("+(e.code||e.message)+"). check your rules.");return false}
+}
+$('muteBtn').onclick=()=>{
+  const id=profId;if(!id||!isOwner(uid))return;
+  if(mutedNow(mods[id]))return saveMod(id,{muted:false,mutedUntil:null});
+  const min=+$('muteLen').value;
+  if(!confirm('mute '+(userName[id]||'this member')+'? all their channel messages will be deleted for good.'))return;
+  saveMod(id,{muted:true,mutedUntil:min?Timestamp.fromMillis(nowS()+min*60000):null});
+};
+/* banning removes the member: the ban is saved first (the rules require it), then their profile and presence are deleted so they vanish from every list.
+   Their sign-in record stays on purpose, so logging in again lands on the banned screen. An owner can unban from the banned list in the members panel. */
+const purged=new Set(),sweep=new Set();
+async function purgeAccount(id){
+  if(purged.has(id))return;purged.add(id);
+  await Promise.all([deleteDoc(doc(db,"users",id)),deleteDoc(doc(db,"presence",id))].map(p=>p.catch(e=>console.error(e))));
+}
+$('banBtn').onclick=async()=>{
+  const id=profId;if(!id||!isOwner(uid))return;
+  const ban=!(mods[id]&&mods[id].banned);
+  if(ban&&!confirm('ban '+(userName[id]||'this member')+'? their profile and channel messages will be deleted and they will see a banned screen when they log in.'))return;
+  if(ban)sweep.add(id);
+  if(!await saveMod(id,{banned:ban}))return;
+  if(ban){purged.delete(id);await purgeAccount(id);closeProf()}
+};
+$('banOut').onclick=()=>$('out').click();
+
+$('me').onclick=()=>openPage('profile');
+$('profClose').onclick=closeProf;
+$('dmBtn').onclick=()=>{const id=profId;if(!id||id===uid)return;closeProf();openDm(id)};
+prof.addEventListener('click',e=>{if(e.target===prof)closeProf()});
+addEventListener('keydown',e=>{if(e.key==='Escape')closeProf()});
+$('pickBtn').onclick=()=>$('file').click();
+function toAvatar(file){
+  return new Promise((ok,no)=>{
+    const img=new Image(),url=URL.createObjectURL(file);
+    img.onload=()=>{
+      URL.revokeObjectURL(url);
+      const S=128,c=document.createElement('canvas');c.width=c.height=S;
+      const x=c.getContext('2d'),m=Math.min(img.width,img.height);
+      x.fillStyle='#000';x.fillRect(0,0,S,S);
+      x.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,S,S);
+      let q=.86,d=c.toDataURL('image/jpeg',q);
+      while(d.length>24000&&q>.4){q-=.1;d=c.toDataURL('image/jpeg',q)}
+      d.length>24000?no(new Error('too big')):ok(d);
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);no(new Error('bad image'))};
+    img.src=url;
+  });
+}
+$('file').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';
+  if(!f||!uid)return;
+  if(!f.type.startsWith('image/'))return profErr("that isn't an image.");
+  profErr('saving...');
+  try{await updateDoc(doc(db,"users",uid),{photo:await toAvatar(f)});profErr('')}
+  catch(x){console.error(x);profErr("couldn't save that photo. check your rules.")}
+};
+$('rmBtn').onclick=()=>updateDoc(doc(db,"users",uid),{photo:deleteField()}).catch(x=>{console.error(x);profErr("couldn't remove it.")});
+
+$('bioIn').addEventListener('input',()=>{$('bioCt').textContent=$('bioIn').value.length+'/160'});
+$('saveProf').onclick=async()=>{
+  if(!uid)return;
+  const lastfm=$('fmIn').value.trim();
+  if(lastfm&&!FM_NAME.test(lastfm))return profErr("that doesn't look like a last.fm username.");
+  const bio=$('bioIn').value.trim().slice(0,160),statusText=$('stTxt').value.trim().slice(0,40),status=$('stSel').value;
+  const lbz=$('lbIn').value.trim();
+  if(lbz&&!LB_NAME.test(lbz))return profErr("that doesn't look like a listenbrainz username.");
+  profErr('saving...');
+  try{
+    await updateDoc(doc(db,"users",uid),{bio,statusText,status});
+    if(lbz!==(userLb[uid]||'')){
+      try{await updateDoc(doc(db,"users",uid),{lbz:lbz||deleteField()});userLb[uid]=lbz;paintMine();queueSide();fmRefresh()}
+      catch(x){console.error(x);return profErr("profile saved, but not listenbrainz. publish the new rules.")}
+    }
+    if(lastfm!==(userFm[uid]||'')){
+      /* saved on its own so that rules which don't allow this field yet can't block the rest of the profile */
+      try{await updateDoc(doc(db,"users",uid),{lastfm:lastfm||deleteField()});userFm[uid]=lastfm;paintProf();queueSide();fmRefresh()}
+      catch(x){console.error(x);return profErr("profile saved, but not last.fm. check your rules.")}
+    }
+    const deco=$('decoSel').value,plate=$('plateSel').value,look={};
+    if(deco!==(userDeco[uid]||''))look.deco=deco;
+    if(plate!==(userPlate[uid]||''))look.plate=plate;
+    if(Object.keys(look).length){
+      try{await updateDoc(doc(db,"users",uid),look);userDeco[uid]=deco;userPlate[uid]=plate;paintMine();queueSide()}
+      catch(x){console.error(x);return profErr("profile saved, but not the decoration or nameplate. publish the new rules.")}
+    }
+    profErr('saved');setTimeout(()=>{if($('profErr').textContent==='saved')profErr('')},1600);
+  }catch(x){console.error(x);profErr("couldn't save that. check your rules.")}
+};
+
+/* presence: a tiny heartbeat doc at presence/{uid}. Someone counts as online if it's fresh and they haven't chosen invisible. */
+/* presence: heartbeat doc at presence/{uid} = {ts, idle, off}.
+   online  = fresh heartbeat (<110s old) and not marked off
+   idle    = you picked idle, OR this tab is hidden / you haven't touched anything for 5 min (unless another tab of yours is active)
+   offline = no fresh heartbeat, explicit "off" written on close/sign-out, or you picked invisible */
+const STAT_MS=290000,IDLE_MS=300000,BEAT_MS=120000;
+let skew=0,hb=null,idleChk=null,lastActive=Date.now(),lastStamp=0,sentIdle=false;
+const TAB=Math.random().toString(36).slice(2),ACT_KEY='zchat_act';
+const nowS=()=>Date.now()+skew;
+function statusOf(id){
+  const ch=userStatus[id]||'online',p=pres[id];
+  if(ch==='invisible'||!p||p.off||nowS()-p.ts>STAT_MS)return 'offline';
+  if(ch==='dnd')return 'dnd';
+  return (ch==='idle'||p.idle)?'idle':'online';
+}
+const ownActive=()=>!document.hidden&&Date.now()-lastActive<IDLE_MS;
+function otherTabActive(){
+  try{const [t,ms]=(localStorage.getItem(ACT_KEY)||'').split('|');return !!t&&t!==TAB&&Date.now()-(+ms)<55000}catch(e){return false}
+}
+const stamp=()=>{lastStamp=Date.now();try{localStorage.setItem(ACT_KEY,TAB+'|'+lastStamp)}catch(e){}};
+const isIdle=()=>!(ownActive()||otherTabActive());
+function beat(){
+  if(!db||!uid)return;
+  const idle=isIdle();sentIdle=idle;
+  if(ownActive())stamp();
+  setDoc(doc(db,"presence",uid),{ts:serverTimestamp(),idle,off:false}).catch(()=>{});
+}
+const leave=()=>db&&uid?setDoc(doc(db,"presence",uid),{ts:serverTimestamp(),idle:false,off:true}).catch(()=>{}):Promise.resolve();
+function startBeat(){
+  stopBeat();lastActive=Date.now();beat();
+  hb=setInterval(beat,BEAT_MS);
+  idleChk=setInterval(()=>{if(uid&&isIdle()!==sentIdle)beat()},15000);   /* catches "went idle" without any event */
+}
+function stopBeat(){clearInterval(hb);clearInterval(idleChk);hb=idleChk=null}
+function activity(){
+  const n=Date.now();
+  if(n-lastActive<1000)return;
+  lastActive=n;
+  if(n-lastStamp>5000)stamp();
+  if(uid&&sentIdle)beat();   /* back from idle: say so right away */
+}
+['pointerdown','pointermove','keydown','touchstart','wheel'].forEach(e=>addEventListener(e,activity,{passive:true}));
+document.addEventListener('visibilitychange',()=>{if(!uid)return;if(!document.hidden)lastActive=Date.now();beat()});
+addEventListener('pageshow',()=>{if(uid){lastActive=Date.now();beat()}});
+addEventListener('pagehide',()=>{if(uid&&!otherTabActive())leave()});
+const ago=ms=>{const m=Math.round(Math.max(0,ms)/60000);return m<1?'just now':m<60?m+'m ago':m<1440?Math.round(m/60)+'h ago':Math.round(m/1440)+'d ago'};
+
+/* last.fm "now playing": each viewer asks Last.fm directly, only for names they can see, one request at a time */
+const FM_TTL=15000,FM_STALE=150000;
+const fmCache=new Map();let fmBusy=false,fmPause=0;
+/* which service a member's song comes from: ListenBrainz first (no key needed), then Last.fm */
+const srcOf=id=>userLb[id]?'lb:'+userLb[id]:LASTFM_API_KEY&&userFm[id]?'fm:'+userFm[id]:'';
+async function lbLoad(src){
+  const k=src.toLowerCase(),old=fmCache.get(k),user=src.slice(3);
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
+  try{
+    const res=await fetch('https://api.listenbrainz.org/1/user/'+encodeURIComponent(user)+'/playing-now',{signal:ctl.signal});
+    if(res.status===429)fmPause=Date.now()+60000;
+    if(!res.ok)throw new Error('listenbrainz '+res.status);
+    const l=(await res.json()).payload.listens[0],m=l&&l.track_metadata;
+    fmCache.set(k,{at:Date.now(),track:m?{name:m.track_name||'',artist:m.artist_name||'',url:'',now:true}:null});
+  }catch(e){fmCache.set(k,{...(old||{track:null,failed:true}),at:Date.now(),ok:old&&(old.ok||old.at)})}
+  finally{clearTimeout(timer)}
+}
+async function fmLoad(src){
+  if(src.startsWith('lb:'))return lbLoad(src);
+  const user=src.slice(3),k=src.toLowerCase(),old=fmCache.get(k);
+  const url='https://ws.audioscrobbler.com/2.0/?'+new URLSearchParams({method:'user.getrecenttracks',user,api_key:LASTFM_API_KEY,limit:'1',format:'json'});
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
+  try{
+    const j=await (await fetch(url,{signal:ctl.signal})).json();
+    if(j.error){
+      if([10,26,29].includes(j.error)){fmPause=Date.now()+300000;console.warn('last.fm:',j.message)}   /* bad key or rate limit */
+      fmCache.set(k,{at:Date.now(),track:null,failed:true});
+    }else{
+      const t=[].concat((j.recenttracks&&j.recenttracks.track)||[])[0];
+      fmCache.set(k,{at:Date.now(),track:t?{name:t.name||'',artist:(t.artist&&(t.artist['#text']||t.artist.name))||'',
+        url:String(t.url||'').startsWith('https://www.last.fm/')?t.url:'',now:!!(t['@attr']&&t['@attr'].nowplaying==='true')}:null});
+    }
+  }catch(e){fmCache.set(k,{...(old||{track:null,failed:true}),at:Date.now(),ok:old&&(old.ok||old.at)})}
+  finally{clearTimeout(timer)}
+}
+/* the cached entry for a member, or null if missing or too old to trust */
+function fmOf(id){
+  const src=srcOf(id),e=src&&fmCache.get(src.toLowerCase());
+  return e&&Date.now()-(e.ok||e.at)<FM_STALE?e:null;
+}
+const songLine=t=>t.name+(t.artist?' \u2014 '+t.artist:'');
+/* nothing live is shown for offline or invisible members, so music can't give their presence away */
+const playing=id=>{if(statusOf(id)==='offline')return null;const e=fmOf(id);return e&&e.track&&e.track.now?e.track:null};
+async function fmRefresh(){
+  if(fmBusy||!uid||document.hidden||Date.now()<fmPause)return;
+  const ids=[];
+  if(profId)ids.push(profId);
+  if(!page.hidden)ids.push(uid);
+  if(matchMedia('(min-width:1000px)').matches||side.classList.contains('open'))ids.push(...Object.keys(userName));
+  const names=[...new Set(ids.filter(id=>srcOf(id)&&statusOf(id)!=='offline').map(srcOf))]
+    .filter(n=>{const e=fmCache.get(n.toLowerCase());return !e||Date.now()-e.at>FM_TTL})
+    .sort((a,b)=>((fmCache.get(a.toLowerCase())||{}).at||0)-((fmCache.get(b.toLowerCase())||{}).at||0)).slice(0,20);
+  if(!names.length)return;
+  fmBusy=true;
+  try{
+    for(const n of names){
+      if(!uid||document.hidden||Date.now()<fmPause)break;
+      await fmLoad(n);queueSide();if(!page.hidden)paintPreview();
+      await new Promise(r=>setTimeout(r,250));
+    }
+  }finally{fmBusy=false}
+}
+setInterval(fmRefresh,5000);
+document.addEventListener('visibilitychange',fmRefresh);
+function paintFm(id,st){
+  const lb=userLb[id],u=lb||userFm[id];$('fmBox').hidden=!u;if(!u)return;
+  if(lb){
+    const e=st!=='offline'?fmOf(id):null,t=e&&e.track,a=$('fmTrack'),who=$('fmUser'),home='https://listenbrainz.org/user/'+encodeURIComponent(lb)+'/';
+    $('fmHead').textContent=t?'now playing on listenbrainz':'listenbrainz';
+    a.hidden=!t;if(t){a.textContent='\u266a '+songLine(t);a.href=home}
+    who.textContent=lb;who.href=home;return;
+  }
+  const e=st!=='offline'?fmOf(id):null,t=e&&e.track,a=$('fmTrack'),who=$('fmUser'),home='https://www.last.fm/user/'+encodeURIComponent(u);
+  $('fmHead').textContent=t?(t.now?'now playing on last.fm':'last played on last.fm'):'last.fm';
+  a.hidden=!t;if(t){a.textContent=(t.now?'\u266a ':'')+songLine(t);a.href=t.url||home}
+  who.textContent=u+(e&&e.failed?' (couldn\u2019t load tracks)':' \u2197');who.href=home;
+}
+
+/* online sidebar: one section per rank, highest first, then offline. Rebuilt only when something visible changed. */
+const side=$('side'),sbody=$('sbody');let lastSig='',sideT=0;
+function queueSide(){
+  if(sideT)return;
+  sideT=setTimeout(()=>{sideT=0;renderSide();if(prof.classList.contains('open'))paintProf()},300);
+}
+setInterval(()=>{if(uid&&!document.hidden){renderSide();if(prof.classList.contains('open'))paintProf()}},10000);
+function mrow(id,dim){
+  const b=document.createElement('button');b.type='button';b.className='mrow'+(dim?' off':'');b.dataset.plate=userPlate[id]||'';
+  const w=document.createElement('span');w.className='avw';
+  const av=document.createElement('span');av.className='av';paintAv(av,id,userName[id]);
+  const sd=document.createElement('i');sd.className='sd';sd.dataset.s=statusOf(id);
+  w.append(av,sd);
+  const tx=document.createElement('span');tx.className='tx';
+  const n=document.createElement('span');n.className='nn';n.textContent=userName[id]||"unknown";
+  const r=ranks[rankOf(id)];
+  n.style.color=(rankOf(id)!=="member"&&r&&r.color)||`hsl(${hue(id)} 75% 76%)`;
+  tx.append(n);
+  const song=playing(id),t=song?'\u266a '+songLine(song):userStText[id];
+  if(t){const e=document.createElement('span');e.className=song?'st np':'st';e.textContent=t;e.title=t;tx.append(e)}
+  b.append(w,tx);b.onclick=()=>{side.classList.remove('open');openProf(id)};
+  return b;
+}
+function renderSide(){
+  if(!uid)return;
+  const by={};let cnt=0;
+  Object.keys(userName).filter(id=>!isHidden(id)).forEach(id=>{
+    const k=ranks[rankOf(id)]?rankOf(id):"member";
+    (by[k]||(by[k]=[])).push(id);
+    if(statusOf(id)!=='offline')cnt++;
+  });
+  const nm=id=>userName[id]||"unknown",cmp=(a,b)=>nm(a).localeCompare(nm(b));
+  const isOff=id=>statusOf(id)==='offline';
+  const order=(a,b)=>(isOff(a)-isOff(b))||cmp(a,b);   /* online first, then offline, both A to Z, inside each rank */
+  const keys=Object.keys(by).sort((a,b)=>levelOf(b)-levelOf(a)||a.localeCompare(b));
+  const sig=keys.map(k=>k+(ranks[k]?(ranks[k].label||'')+(ranks[k].color||''):'')+':'+by[k].sort(order).map(id=>id+statusOf(id)+nm(id)+(userStText[id]||'')+(userDeco[id]||'')+(userPlate[id]||'')+(playing(id)?songLine(playing(id)):'')+(userPhoto[id]||'').length+(userDeco[id]||'')).join(',')).join('|');
+  $('scount').textContent=cnt;
+  if(sig===lastSig)return;lastSig=sig;
+  const frag=document.createDocumentFragment();
+  keys.forEach(k=>{
+    const r=ranks[k],ids=by[k],on=ids.filter(id=>!isOff(id)).length;
+    const g=document.createElement('section');g.className='sg';
+    const h=document.createElement('h4');h.textContent=((r&&r.label)||(k==="member"?"members":k))+' \u2014 '+on+'/'+ids.length;h.title=on+' online of '+ids.length;
+    if(r&&k!=="member"&&r.color)h.style.color=r.color;
+    g.append(h);ids.forEach(id=>g.append(mrow(id,isOff(id))));frag.append(g);
+  });
+  sbody.textContent='';sbody.append(frag);
+}
+$('sbtn').onclick=()=>{
+  renderSide();
+  if(matchMedia('(min-width:1000px)').matches)setPref('members',!PREFS.members);else side.classList.toggle('open');
+  fmRefresh();
+};
+$('sclose').onclick=()=>side.classList.remove('open');
+document.addEventListener('pointerdown',e=>{if(side.classList.contains('open')&&!side.contains(e.target)&&!$('sbtn').contains(e.target))side.classList.remove('open')});
+addEventListener('keydown',e=>{if(e.key==='Escape')side.classList.remove('open')});
+
+/* replies: the message stores a short snapshot of what it answers, so no extra lookups are needed */
+let replyTo=null;
+function startReply(id,nm,u,text){
+  replyTo={id,name:nm||"anon",uid:u||"",text:String(text||"").slice(0,90)};
+  $('rpName').textContent=replyTo.name;$('rpText').textContent=replyTo.text;
+  $('replyBar').hidden=false;box.focus();
+}
+function clearReply(){replyTo=null;$('replyBar').hidden=true}
+$('rpX').onclick=clearReply;
+function jumpTo(id){
+  const el=feed.querySelector('[data-id="'+id+'"]');
+  if(!el)return showNote("that message isn't loaded anymore.");
+  const a=el.getBoundingClientRect(),f=feed.getBoundingClientRect();
+  if(gap()-(a.top+a.height/2-f.top-f.height/2)>40)pinned=false;   /* don't get pulled back down while reading the original */
+  el.scrollIntoView({block:'center',behavior:'smooth'});
+  el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1400);
+}
+
+/* message notifications. These work while the chat is open in a tab, including a background one.
+   Alerts with the page fully closed would need a push server. */
+let unread=0;const baseTitle=document.title,shown=new Set(),live=new Set();
+const notifKey=()=>'zchat_notif_'+uid;
+const supported=()=>'Notification' in window&&window.isSecureContext;
+function wantsNotif(){try{return supported()&&Notification.permission==='granted'&&localStorage.getItem(notifKey())==='1'}catch(e){return false}}
+function paintNotif(){
+  const on=wantsNotif(),b=$('notifBtn');
+  b.textContent='notifications: '+(on?'on':'off');b.setAttribute('aria-pressed',String(on));
+}
+$('notifBtn').onclick=async()=>{
+  profErr('');
+  if(/Android/i.test(navigator.userAgent))return profErr("system alerts don't work on android in this version. in-chat popups still do.");
+  if(!supported())return profErr("this browser can't show notifications here.");
+  try{
+    if(wantsNotif())localStorage.setItem(notifKey(),'0');
+    else{
+      const perm=await Notification.requestPermission();
+      if(perm!=='granted')profErr("notifications weren't allowed. check your browser's site settings.");
+      else localStorage.setItem(notifKey(),'1');
+    }
+  }catch(e){console.error(e);profErr("couldn't change that setting.")}
+  paintNotif();
+};
+function openReply(id){
+  $('toast').hidden=true;closeProf();closePage();closePanel();side.classList.remove('open');jumpTo(id);
+}
+function toast(id,who,text,verb=' replied to you',fn){
+  chime();
+  $('toastWho').textContent=who+verb;$('toastTxt').textContent=text;
+  const el=$('toast');el.hidden=false;el.onclick=fn||(()=>openReply(id));
+  clearTimeout(toast.t);toast.t=setTimeout(()=>{el.hidden=true},6000);
+}
+async function systemNotify(id,who,text,verb=' replied to you',fn){
+  const title=who+verb,opt={body:text,tag:'reply-'+id};
+  try{
+    const n=new Notification(title,opt);live.add(n);
+    n.onclick=()=>{window.focus();(fn||(()=>openReply(id)))();n.close()};n.onclose=()=>live.delete(n);
+  }catch(e){console.error(e)}
+}
+function onReply(id,d,verb){
+  if(!uid||shown.has(id))return;shown.add(id);
+  const who=String(d.name||'someone'),text=String(d.text||'').slice(0,140);
+  const away=document.hidden||!document.hasFocus();
+  if(away){
+    document.title='('+(++unread)+') '+baseTitle;
+    toast(id,who,text,verb);clearTimeout(toast.t);   /* leave it up until they're back */
+    if(wantsNotif()&&userStatus[uid]!=='dnd')systemNotify(id,who,text,verb);
+  }else if(!pinned)toast(id,who,text,verb);   /* at the bottom they can already see it */
+}
+function seen(){
+  if(document.hidden)return;
+  if(DMID&&uid){dmSeen(DMID);renderChans()}
+  unread=0;document.title=baseTitle;
+  if(!$('toast').hidden){clearTimeout(toast.t);toast.t=setTimeout(()=>{$('toast').hidden=true},6000)}
+}
+function clearAlerts(){
+  unread=0;shown.clear();document.title=baseTitle;$('toast').hidden=true;
+  live.forEach(n=>n.close());live.clear();
+}
+addEventListener('focus',seen);document.addEventListener('visibilitychange',seen);
+
+/* composer */
+/* slow mode: seconds between messages, by rank. A numeric "cooldown" on a rank doc in Firestore overrides these. */
+const CD_DEFAULT=4,CD_BY_RANK={owner:0,admin:1,mod:3,moderator:3,vip:3};
+function cooldownFor(){
+  const k=rankOf(uid),r=ranks[k];
+  if(r&&typeof r.cooldown==='number')return Math.max(0,r.cooldown);
+  for(const n of [k,r&&r.label].filter(Boolean).map(v=>String(v).toLowerCase()))if(n in CD_BY_RANK)return CD_BY_RANK[n];
+  return CD_DEFAULT;
+}
+let PH=box.placeholder;let nextAt=0,cdT=null;
+function tickCd(){
+  clearTimeout(cdT);
+  const left=Math.ceil((nextAt-Date.now())/1000);
+  if(left>0){box.placeholder='wait '+left+'s...';cdT=setTimeout(tickCd,250)}
+  else{box.placeholder=PH;grow()}
+  if(mutedNow(myMod))box.placeholder=MUTED;
+}
+const MUTED="you're muted";
+function applyMute(){
+  const m=mutedNow(myMod);
+  if(m===wasMuted)return;wasMuted=m;
+  box.disabled=m;$('plus').disabled=m;
+  if(m){stopTyping();clearReply();clearImg();leaveVoice();endCall(true);box.placeholder=MUTED;send.disabled=true}else tickCd();
+}
+setInterval(()=>{if(uid)applyMute()},1000);   /* lifts timed mutes when they run out */
+let pendImg=null;
+const grow=()=>{box.style.height='auto';box.style.height=Math.min(box.scrollHeight,140)+'px';send.disabled=(!box.value.trim()&&!pendImg)||Date.now()<nextAt||mutedNow(myMod)};
+box.addEventListener('input',grow);
+box.addEventListener('input',()=>{if(box.value.trim())bumpTyping();else stopTyping()});
+box.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&(PREFS.enter||e.ctrlKey||e.metaKey)){e.preventDefault();$('composer').requestSubmit()}else if(e.key==='Escape')clearReply()});
+/* image picker: resized + compressed in the browser, stored inside the message doc (Firestore docs cap at 1 MB) */
+const lb=$('lightbox');lb.onclick=()=>{lb.classList.remove('on');lb.firstElementChild.removeAttribute('src')};
+addEventListener('keydown',e=>{if(e.key==='Escape')lb.onclick()});
+function clearImg(){pendImg=null;$('imgBar').hidden=true;$('imgPrev').removeAttribute('src');$('imgFile').value='';grow()}
+function toChatImage(file){
+  return new Promise((ok,no)=>{
+    const img=new Image(),url=URL.createObjectURL(file);
+    img.onload=()=>{
+      URL.revokeObjectURL(url);
+      let M=900,q=.82,d;
+      for(let i=0;i<6;i++){
+        const k=Math.min(1,M/Math.max(img.width,img.height)),w=Math.max(1,Math.round(img.width*k)),h=Math.max(1,Math.round(img.height*k));
+        const c=document.createElement('canvas');c.width=w;c.height=h;
+        const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);
+        d=c.toDataURL('image/jpeg',q);
+        if(d.length<=IMG_MAX)return ok(d);
+        q=Math.max(.5,q-.1);M=Math.round(M*.8);
+      }
+      no(new Error('too big'));
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);no(new Error('bad image'))};
+    img.src=url;
+  });
+}
+const IMG_MAX=230000;   /* max size of the stored image in characters; keep your Firestore rule at or above this */
+$('plus').onclick=()=>{if(!mutedNow(myMod))$('imgFile').click()};
+$('imgFile').addEventListener('change',async()=>{
+  const f=$('imgFile').files[0];if(!f)return;
+  if(!f.type.startsWith('image/')){$('imgFile').value='';return showNote("that isn't an image.")}
+  try{pendImg=await toChatImage(f);$('imgPrev').src=pendImg;$('imgBar').hidden=false;grow();box.focus()}
+  catch(err){console.error(err);pendImg=null;showNote("couldn't use that image. try a different one.")}
+});
+box.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/'));if(f){e.preventDefault();const dt=new DataTransfer();dt.items.add(f);$('imgFile').files=dt.files;$('imgFile').dispatchEvent(new Event('change'))}});
+$('imgX').onclick=clearImg;
+$('pollBtn').onclick=()=>{if(mutedNow(myMod))return;$('pollBar').hidden=!$('pollBar').hidden;if(!$('pollBar').hidden)$('pollQ').focus()};
+$('pollX').onclick=()=>{$('pollBar').hidden=true};
+$('pollGo').onclick=async()=>{
+  const text=$('pollQ').value.trim(),poll=$('pollOpts').value.split('\n').map(s=>s.trim().slice(0,80)).filter(Boolean);
+  if(!db||!uid||mutedNow(myMod))return;
+  if(!text||poll.length<2||poll.length>6)return showNote("a poll needs a question and 2 to 6 options, one per line.");
+  if(Date.now()<nextAt)return showNote("slow down a moment.");
+  const dm=DMID,peer=DMPEER,col=roomCol("messages"),b=writeBatch(db),cd=cooldownFor();
+  const data={text,poll,votes:{},name:name||"anon",uid,ts:serverTimestamp()};
+  if(dm){b.set(doc(col),data);b.set(doc(db,"dms",dm),{members:[uid,peer].sort(),lastTs:serverTimestamp(),lastFrom:uid})}
+  const room=ROOM;
+  if(cd>0){nextAt=Date.now()+cd*1000;tickCd()}
+  $('pollBar').hidden=true;pinned=true;
+  try{await (dm?b.commit():postRoom(doc(col),room,data));$('pollQ').value='';$('pollOpts').value=''}
+  catch(e){console.error(e);$('pollBar').hidden=false;showNote("couldn't post the poll. publish the new rules.")}
+};
+$('bannerBtn').onclick=()=>$('bannerFile').click();
+$('bannerFile').onchange=async()=>{
+  const f=$('bannerFile').files[0];$('bannerFile').value='';if(!f||!uid)return;
+  try{const img=await toBanner(f);await setDoc(doc(db,"banners",uid),{img});banners[uid]=Promise.resolve(img);paintMine();profErr('')}
+  catch(e){console.error(e);profErr("couldn't save that banner.")}
+};
+$('bannerRm').onclick=()=>deleteDoc(doc(db,"banners",uid)).then(()=>{banners[uid]=Promise.resolve('');paintMine()}).catch(e=>{console.error(e);profErr("couldn't remove it.")});
+$('nqAdd').onclick=async()=>{
+  const label=$('nqLabel').value.trim(),goal=Number($('nqGoal').value),pay=Number($('nqPay').value);
+  if(!label||!Number.isInteger(goal)||goal<1||goal>500||!Number.isInteger(pay)||pay<1||pay>10000)return showNote("fill in a name, a goal (1 to 500) and a reward (1 to 10000).");
+  try{await addDoc(collection(db,"quests"),{label,type:$('nqType').value,goal,pay});$('nqLabel').value=$('nqGoal').value=$('nqPay').value=''}
+  catch(e){console.error(e);showNote("couldn't add it. publish the new rules.")}
+};
+$('giveBtn').onclick=async()=>{
+  const n=Number($('giveAmt').value),id=profId;
+  if(!id||!Number.isInteger(n)||!n||Math.abs(n)>100000)return profErr("enter a whole number up to 100000.");
+  try{
+    const ref=doc(db,"wallets",id),s=await getDoc(ref);
+    if(s.exists())await updateDoc(ref,{coins:increment(Math.max(n,-s.data().coins))});
+    else await setDoc(ref,{coins:Math.max(n,0),day:0,ts:Timestamp.fromMillis(0),msgs:0,replies:0,images:0,polls:0,claimed:[],owned:[]});
+    $('giveAmt').value='';profErr('');showNote("coins updated.");
+  }catch(e){console.error(e);profErr("couldn't change coins. publish the new rules.")}
+};
+$('composer').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const text=box.value.trim(),img=pendImg;if((!text&&!img)||!db||!uid)return;
+  if(mutedNow(myMod))return showNote("you're muted.");
+  const left=Math.ceil((nextAt-Date.now())/1000);
+  if(left>0){showNote("slow down: wait "+left+"s before sending again.");tickCd();return}
+  const rep=replyTo,cd=cooldownFor();
+  box.value='';clearImg();stopTyping();clearReply();
+  pinned=true;follow();   /* sending always brings you back to the latest */
+  if(cd>0){nextAt=Date.now()+cd*1000;tickCd()}
+  grow();
+  window.dispatchEvent(new CustomEvent('nebula-pulse',{detail:.8}));send.classList.add('go');setTimeout(()=>send.classList.remove('go'),380);
+  const col=roomCol("messages"),dm=DMID,peer=DMPEER,ROOMID=ROOM;
+  const payload={text,name:name||"anon",uid,ts:serverTimestamp(),...(img?{image:img}:{}),...(rep?{replyTo:rep}:{})};
+  try{
+    if(dm){   /* a dm message and the conversation's "last message" stamp are written together, so the other person's list updates */
+      const b=writeBatch(db);
+      b.set(doc(col),payload);
+      b.set(doc(db,"dms",dm),{members:[uid,peer].sort(),lastTs:serverTimestamp(),lastFrom:uid});
+      await b.commit();
+    }else await postRoom(doc(col),ROOMID,payload);
+  }catch(err){console.error(err);showNote("Message failed to send. Check your Firestore rules.");nextAt=0;
+    if(uid&&DMID===dm&&(dm||roomCol("messages").path===col.path)&&!box.value&&!pendImg){
+      box.value=text;
+      if(img){pendImg=img;$('imgPrev').src=img;$('imgBar').hidden=false}
+      if(rep)startReply(rep.id,rep.name,rep.uid,rep.text);
+    }
+    tickCd();grow()}
+});
+
+/* ===== channels, resizing and voice (WebRTC mesh; signaling goes through Firestore) ===== */
+let vcRoster={},vc=null,vcSig='';
+const fresh=r=>nowS()-r.ts<75000;
+const vcAudioBox=document.createElement('div');vcAudioBox.hidden=true;document.body.append(vcAudioBox);
+const sigCol=ch=>collection(db,"voice",ch,"signals"),memDoc=(ch,id)=>doc(db,"voice",ch,"members",id);
+const chOf=(list,id)=>list.find(c=>c.id===id);
+
+function openChannel(id){
+  closeHub();
+  $('chans').classList.remove('open');
+  if(id===ROOM&&!DMID&&!HOME)return;
+  stopTyping();clearImg();$('pollBar').hidden=true;DMID=null;DMPEER="";HOME=false;ROOM=id;
+  roomOff();ready=false;newest=0;typers={};clearReply();
+  feed.innerHTML=EMPTY;pinned=true;lastTop=0;renderTyping();
+  if(unsub)subRoom();
+  renderChans();paintComposer();
+}
+/* ---- direct messages: dms/{pair} says who is in the chat and who spoke last; messages and typing live under it ---- */
+const pairId=(a,b)=>[a,b].sort().join('_');
+const seenKey=()=>'zchat_dmseen_'+uid;
+function seenMap(){try{return JSON.parse(localStorage.getItem(seenKey())||'{}')||{}}catch(e){return{}}}
+function dmSeen(id){try{const m=seenMap();m[id]=nowS();localStorage.setItem(seenKey(),JSON.stringify(m))}catch(e){}}
+const dmUnread=(id,sm)=>{const c=convs[id];return !!c&&c.from!==uid&&c.ts>((sm||seenMap())[id]||0)};
+function openDm(peer){
+  if(!uid||!peer||peer===uid)return;
+  closeHub();
+  $('chans').classList.remove('open');side.classList.remove('open');closePanel();
+  const id=pairId(uid,peer);
+  if(DMID===id)return;
+  stopTyping();clearImg();$('pollBar').hidden=true;DMID=id;DMPEER=peer;HOME=false;lastDm=peer;
+  roomOff();ready=false;newest=0;typers={};clearReply();
+  feed.innerHTML=EMPTY;pinned=true;lastTop=0;renderTyping();
+  dmSeen(id);
+  if(unsub)subRoom();
+  renderChans();paintComposer();
+}
+function dmPing(id,peer){   /* someone wrote to you in a dm you don't have open */
+  const who=userName[peer]||'someone',away=document.hidden||!document.hasFocus(),go=()=>{$('toast').hidden=true;closePage();openDm(peer)};
+  if(away){document.title='('+(++unread)+') '+baseTitle;if(wantsNotif()&&userStatus[uid]!=='dnd')systemNotify(id,who,'sent you a direct message',' messaged you',go)}
+  toast(id,who,'tap to open',' messaged you',go);
+  if(away)clearTimeout(toast.t);
+}
+function paintComposer(){
+  PH=DMID?'message @'+(userName[DMPEER]||'them'):'message #'+((chOf(TEXT_CHANNELS,ROOM)||{}).name||ROOM);
+  $('callBtn').hidden=!DMID;
+  document.body.classList.toggle('dm',!!(DMID||HOME));
+  document.body.classList.toggle('dmhome',HOME);
+  if(!mutedNow(myMod)&&Date.now()>=nextAt)box.placeholder=PH;
+}
+/* the dm button: back to your last conversation, else the newest one, else an empty dm home */
+function goHome(){
+  closeHub();
+  if(!uid||DMID||HOME)return;
+  const newestDm=Object.values(convs).sort((a,b)=>b.ts-a.ts)[0];
+  const peer=lastDm||(newestDm&&newestDm.peer);
+  if(peer)return openDm(peer);
+  stopTyping();$('pollBar').hidden=true;HOME=true;roomOff();ready=false;newest=0;typers={};clearReply();
+  feed.innerHTML='<div class="empty">no direct messages yet.<br>open someone\u2019s profile in the server and press "send a message".</div>';
+  renderTyping();renderChans();paintComposer();
+}
+function renderChans(){
+  const L=$('chList');if(!L)return;L.textContent='';
+  const inDms=!!(DMID||HOME);
+  const sec=t=>{const h=document.createElement('h4');h.textContent=t;L.append(h)};
+  const view={...convs};if(DMID&&!view[DMID])view[DMID]={peer:DMPEER,ts:Infinity,from:''};   /* a chat you just opened shows up before the first message */
+  const dmIds=Object.keys(view).sort((a,b)=>view[b].ts-view[a].ts),sm=seenMap();
+  const unDm=dmIds.filter(id=>DMID!==id&&dmUnread(id,sm));
+  $('chbtn').classList.toggle('unread',unDm.length>0);
+  $('dmCount').hidden=!unDm.length;$('dmCount').textContent=unDm.length;
+  $('dmHome').classList.toggle('on',inDms);$('srvBtn').classList.toggle('on',!inDms);
+  $('sideTitle').textContent=inDms?'direct messages':'zahru chat';
+  if(inDms){
+    ['shop','quests'].forEach(t=>{const b=document.createElement('button');b.type='button';b.className='ch'+(hub===t?' on':'');b.textContent=t;b.onclick=()=>openHub(t);L.append(b)});
+    if(!dmIds.length){const h=document.createElement('div');h.className='dmhint';h.textContent='none yet. open someone\u2019s profile and press "send a message".';L.append(h)}
+    else sec('conversations');
+    dmIds.forEach(id=>{
+      const c=view[id],nm=userName[c.peer]||'unknown';
+      const b=document.createElement('button');b.type='button';b.className='ch dm'+(DMID===id?' on':'')+(unDm.includes(id)?' unread':'');
+      const av=document.createElement('span');av.className='av';paintAv(av,c.peer,nm);
+      const t=document.createElement('span');t.textContent=nm;
+      b.append(av,t);b.onclick=()=>openDm(c.peer);L.append(b);
+    });
+  }else{
+    sec('text channels');
+    TEXT_CHANNELS.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='ch'+(c.id===ROOM?' on':'');b.textContent='# '+c.name;b.onclick=()=>openChannel(c.id);L.append(b)});
+    sec('voice channels');
+    VOICE_CHANNELS.forEach(c=>{
+      const live=Object.entries(vcRoster[c.id]||{}).filter(([,r])=>fresh(r));
+      const b=document.createElement('button');b.type='button';b.className='ch'+(vc&&vc.ch===c.id?' on':'');
+      b.insertAdjacentHTML('beforeend',IC.spk);b.append(c.name);
+      if(live.length){const n=document.createElement('small');n.textContent=live.length+'/'+VC_MAX;b.append(n)}
+      b.onclick=()=>joinVoice(c.id);L.append(b);
+      live.forEach(([id,r])=>{const m=document.createElement('div');m.className='vcm'+(r.mic?'':' off');const dot=document.createElement('i');const t=document.createElement('span');t.textContent=userName[id]||r.name||'anon';m.append(dot,t);L.append(m)});
+    });
+  }
+  const t=chOf(TEXT_CHANNELS,ROOM);$('chName').textContent=hub?hub:DMID?'@ '+(userName[DMPEER]||'direct message'):HOME?'direct messages':t?'# '+t.name:'';
+}
+/* rail buttons keep the phone drawer open, so you can pick a chat from the list you just switched to */
+const keepDrawer=fn=>()=>{const c=$('chans'),o=c.classList.contains('open');fn();if(o)c.classList.add('open')};
+$('dmHome').onclick=keepDrawer(goHome);
+$('srvBtn').onclick=keepDrawer(()=>openChannel(ROOM));
+$('myInfo').onclick=()=>openPage('profile');
+$('chbtn').onclick=()=>$('chans').classList.toggle('open');
+$('chclose').onclick=()=>$('chans').classList.remove('open');
+document.addEventListener('pointerdown',e=>{const c=$('chans');if(c.classList.contains('open')&&!c.contains(e.target)&&!$('chbtn').contains(e.target))c.classList.remove('open')});
+
+/* drag to resize: channel list width, online list width, voice panel height. Sizes are remembered on this device. */
+function sizer(handle,prop,min,max,calc){
+  const root=document.documentElement;
+  try{const v=+localStorage.getItem('zc'+prop);if(v)root.style.setProperty(prop,Math.min(max(),Math.max(min,v))+'px')}catch{}
+  handle.addEventListener('pointerdown',e=>{
+    e.preventDefault();handle.setPointerCapture(e.pointerId);handle.classList.add('drag');let cur=0;
+    const mv=ev=>{cur=Math.round(Math.min(max(),Math.max(min,calc(ev))));root.style.setProperty(prop,cur+'px')};
+    const up=()=>{handle.classList.remove('drag');handle.removeEventListener('pointermove',mv);handle.removeEventListener('pointerup',up);handle.removeEventListener('pointercancel',up);if(cur)try{localStorage.setItem('zc'+prop,cur)}catch{}};
+    handle.addEventListener('pointermove',mv);handle.addEventListener('pointerup',up);handle.addEventListener('pointercancel',up);
+  });
+}
+sizer($('chRs'),'--lw',160,()=>Math.min(420,innerWidth*.35),ev=>ev.clientX-68);
+sizer($('sideRs'),'--rw',180,()=>Math.min(420,innerWidth*.35),ev=>innerWidth-ev.clientX);
+sizer($('vcRs'),'--vh',100,()=>innerHeight*.7,ev=>innerHeight-ev.clientY);
+
+/* ---- voice ---- */
+function sendSig(to,type,data){if(vc)addDoc(sigCol(vc.ch),{from:uid,to,type,data,ts:serverTimestamp()}).catch(e=>console.error(e))}
+function makePeer(id){
+  const pc=new RTCPeerConnection({iceServers:ICE_SERVERS}),p={pc,pend:[],audio:new Audio()};
+  p.audio.autoplay=true;p.audio.muted=vc.deaf;p.audio.volume=vc.vol[id]??1;vcAudioBox.append(p.audio);
+  vc.stream.getTracks().forEach(t=>pc.addTrack(t,vc.stream));
+  pc.onicecandidate=e=>{if(e.candidate)sendSig(id,'ice',JSON.stringify(e.candidate))};
+  pc.ontrack=e=>{p.audio.srcObject=e.streams[0];p.audio.play().catch(()=>{})};
+  pc.onconnectionstatechange=()=>{
+    if(pc.connectionState==='failed'&&vc&&vc.peers[id]===p){dropPeer(id);if(uid<id)connectTo(id)}   /* the lower id retries */
+    vcPaint();
+  };
+  vc.peers[id]=p;return p;
+}
+function dropPeer(id,s=vc){
+  const p=s&&s.peers[id];if(!p)return;delete s.peers[id];
+  p.pc.onicecandidate=p.pc.ontrack=p.pc.onconnectionstatechange=null;
+  try{p.pc.close()}catch{}
+  p.audio.srcObject=null;p.audio.remove();
+}
+const flush=p=>p.pend.splice(0).forEach(c=>p.pc.addIceCandidate(c).catch(()=>{}));
+function connectTo(id){
+  const p=makePeer(id);
+  p.pc.createOffer().then(o=>p.pc.setLocalDescription(o)).then(()=>sendSig(id,'offer',JSON.stringify(p.pc.localDescription))).catch(console.error);
+}
+async function onSignal(d){
+  if(!vc)return;const id=d.from;
+  try{
+    if(d.type==='offer'){
+      const ex=vc.peers[id];
+      if(ex&&ex.pc.signalingState==='have-local-offer'&&uid>id)return;   /* both offered at once: the higher id wins */
+      dropPeer(id);const p=makePeer(id);
+      await p.pc.setRemoteDescription(JSON.parse(d.data));
+      p.pend.push(...(vc.early[id]||[]));delete vc.early[id];flush(p);
+      const a=await p.pc.createAnswer();await p.pc.setLocalDescription(a);
+      sendSig(id,'answer',JSON.stringify(p.pc.localDescription));
+    }else if(d.type==='answer'){
+      const p=vc.peers[id];if(!p||p.pc.signalingState!=='have-local-offer')return;
+      await p.pc.setRemoteDescription(JSON.parse(d.data));flush(p);
+    }else if(d.type==='ice'){
+      const c=JSON.parse(d.data),p=vc.peers[id];
+      if(p&&p.pc.remoteDescription)await p.pc.addIceCandidate(c).catch(()=>{});
+      else if(p)p.pend.push(c);
+      else(vc.early[id]=vc.early[id]||[]).push(c);
+    }
+  }catch(e){console.error(e)}
+}
+async function joinVoice(ch){
+  if(!uid||!db)return;
+  $('chans').classList.remove('open');
+  if(vc&&vc.ch===ch)return;
+  if(call)return showNote("hang up your call first.");
+  if(mutedNow(myMod))return showNote("you're muted.");
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return showNote("voice needs https and a browser with microphone support.");
+  if(vc)await leaveVoice();
+  if(Object.values(vcRoster[ch]||{}).filter(fresh).length>=VC_MAX)return showNote("that voice channel is full.");
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})}
+  catch(e){console.error(e);return showNote("couldn't open your microphone. allow mic access and try again.")}
+  const me=vc={ch,stream,peers:{},early:{},vol:{},seen:{},deaf:false,mic:true,chain:Promise.resolve(),offSig:null,beat:null};
+  try{
+    const mine=()=>query(sigCol(ch),where('to','==',uid));
+    (await getDocs(mine())).forEach(d=>deleteDoc(d.ref).catch(()=>{}));   /* leftovers from an earlier visit */
+    me.offSig=onSnapshot(mine(),sn=>sn.docChanges().forEach(c=>{
+      if(c.type!=='added')return;const d=c.doc.data();deleteDoc(c.doc.ref).catch(()=>{});
+      me.chain=me.chain.then(()=>vc===me?onSignal(d):0);
+    }),e=>{console.error(e);showNote("voice signaling was blocked. publish the new rules.")});
+    await setDoc(memDoc(ch,uid),{name:name||'anon',ts:serverTimestamp(),mic:true});
+    me.beat=setInterval(()=>updateDoc(memDoc(ch,uid),{ts:serverTimestamp()}).catch(()=>{}),20000);
+    const others=await getDocs(collection(db,"voice",ch,"members"));
+    if(vc!==me)return;
+    others.forEach(d=>{
+      if(d.id===uid)return;const x=d.data({serverTimestamps:"estimate"}),ts=x.ts&&x.ts.toMillis?x.ts.toMillis():Date.now();
+      if(nowS()-ts<75000){me.seen[d.id]=true;connectTo(d.id)}   /* whoever joins offers to everyone already there */
+    });
+  }catch(e){console.error(e);showNote("couldn't join voice. check the rules were published.");await leaveVoice();return}
+  renderChans();vcPaint();
+}
+async function leaveVoice(){
+  const me=vc;if(!me)return;vc=null;
+  clearInterval(me.beat);if(me.offSig)me.offSig();
+  Object.keys(me.peers).forEach(id=>dropPeer(id,me));
+  me.stream.getTracks().forEach(t=>t.stop());
+  vcPaint();renderChans();
+  await deleteDoc(memDoc(me.ch,uid)).catch(()=>{});
+}
+function onRoster(ch){
+  if(vc&&vc.ch===ch){
+    const r=vcRoster[ch]||{};
+    Object.keys(r).forEach(id=>{if(fresh(r[id]))vc.seen[id]=true});
+    Object.keys(vc.peers).forEach(id=>{if(vc.seen[id]&&!(r[id]&&fresh(r[id]))){dropPeer(id);delete vc.seen[id]}});   /* they left */
+  }
+  renderChans();vcPaint();
+}
+function vcPaint(){
+  const P=$('vcPanel');P.hidden=!vc;if(!vc){vcSig='';return}
+  const t=chOf(VOICE_CHANNELS,vc.ch);$('vcTitle').textContent='voice: '+(t?t.name:vc.ch);
+  const ps=Object.values(vc.peers),ok=ps.filter(p=>p.pc.connectionState==='connected').length;
+  $('vcState').textContent=!ps.length?'waiting for others':ok===ps.length?'connected':'connecting...';
+  $('vcMic').textContent=vc.mic?'mic on':'mic off';$('vcMic').classList.toggle('bad',!vc.mic);
+  $('vcDeaf').textContent=vc.deaf?'undeafen':'deafen';$('vcDeaf').classList.toggle('bad',vc.deaf);
+  const r=vcRoster[vc.ch]||{},ids=[uid,...Object.keys(r).filter(id=>id!==uid&&fresh(r[id]))];
+  const sig=ids.map(id=>id+(id===uid?vc.mic:r[id].mic)+(userName[id]||'')).join('|');
+  if(sig===vcSig)return;vcSig=sig;
+  const L=$('vcPeople');L.textContent='';
+  ids.forEach(id=>{
+    const row=document.createElement('div');row.className='vp';
+    const nm=document.createElement('span');nm.textContent=(id===uid?name:(userName[id]||r[id].name))||'anon';
+    const mic=id===uid?vc.mic:r[id].mic;
+    const ic=document.createElement('small');if(!mic)ic.innerHTML=IC.micoff;
+    row.append(nm,ic);
+    if(id!==uid){
+      const v=document.createElement('input');v.type='range';v.min=0;v.max=1;v.step=.05;v.value=vc.vol[id]??1;v.setAttribute('aria-label','volume for '+nm.textContent);
+      v.oninput=()=>{vc.vol[id]=+v.value;const p=vc.peers[id];if(p)p.audio.volume=+v.value};
+      row.append(v);
+    }
+    L.append(row);
+  });
+}
+$('vcMic').onclick=()=>{
+  if(!vc)return;vc.mic=!vc.mic;vc.stream.getAudioTracks().forEach(t=>t.enabled=vc.mic);
+  updateDoc(memDoc(vc.ch,uid),{mic:vc.mic}).catch(()=>{});vcSig='';vcPaint();
+};
+$('vcDeaf').onclick=()=>{if(!vc)return;vc.deaf=!vc.deaf;Object.values(vc.peers).forEach(p=>p.audio.muted=vc.deaf);vcPaint()};
+$('vcLeave').onclick=()=>leaveVoice();
+addEventListener('pagehide',()=>{if(vc)deleteDoc(memDoc(vc.ch,uid)).catch(()=>{})});
+setInterval(()=>{if(uid){renderChans();vcPaint()}},15000);
+
+/* ===== dm calls: 1 to 1 voice. calls/{callee} is the ring + state doc for a call TO that person;
+   calls/{callee}/signals carries the WebRTC offer, answer and ICE (same STUN/TURN list as voice channels) ===== */
+let call=null,ring=null;
+const callDoc=callee=>doc(db,"calls",callee),callSigs=callee=>collection(db,"calls",callee,"signals");
+const callGum=()=>navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+const callOk=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.RTCPeerConnection);
+function ringStart(out){
+  ringStop();
+  try{
+    const ac=new(window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume();
+    const beep=()=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=out?440:620;g.gain.value=.05;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.35)};
+    beep();ring={ac,t:setInterval(beep,out?2500:1600)};
+  }catch(e){}
+}
+function ringStop(){if(ring){clearInterval(ring.t);try{ring.ac.close()}catch(e){}ring=null}}
+const fmtDur=ms=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function callPaint(){
+  const box=$('callBox');box.hidden=!call;if(!call)return;
+  const who=userName[call.peer]||call.peerName||'someone',inc=call.role==='callee'&&call.status==='ringing';
+  $('callName').textContent=who;paintAv($('callAv'),call.peer,who);
+  $('callOk').hidden=!inc;$('callMic').hidden=inc||call.status!=='active';
+  $('callEnd').textContent=inc?'decline':call.status==='ringing'?'cancel':'hang up';
+  $('callMic').textContent=call.mic?'mute':'unmute';$('callMic').classList.toggle('bad',!call.mic);
+  $('callState').textContent=inc?'incoming call':call.status==='ringing'?'calling...':call.conn==='connected'?fmtDur(Date.now()-call.t0):'connecting...';
+}
+function callSend(me,type,data){addDoc(callSigs(me.callee),{from:uid,to:me.peer,type,data,ts:serverTimestamp()}).catch(e=>console.error(e))}
+function callPc(me){
+  const pc=new RTCPeerConnection({iceServers:ICE_SERVERS});me.pc=pc;
+  me.audio=new Audio();me.audio.autoplay=true;vcAudioBox.append(me.audio);
+  me.stream.getTracks().forEach(t=>pc.addTrack(t,me.stream));
+  pc.onicecandidate=e=>{if(e.candidate)callSend(me,'ice',JSON.stringify(e.candidate))};
+  pc.ontrack=e=>{me.audio.srcObject=e.streams[0];me.audio.play().catch(()=>{})};
+  pc.onconnectionstatechange=()=>{
+    if(call!==me)return;me.conn=pc.connectionState;
+    if(pc.connectionState==='connected')me.t0=Date.now();
+    if(pc.connectionState==='failed'){showNote("the call couldn't connect. strict networks may need a TURN server in ICE_SERVERS.");endCall(true);return}
+    callPaint();
+  };
+  return pc;
+}
+const callFlush=me=>me.pend.splice(0).forEach(c=>me.pc.addIceCandidate(c).catch(()=>{}));
+async function onCallSig(me,d){
+  try{
+    if(d.type==='offer'&&me.role==='callee'){
+      const pc=me.pc||callPc(me);
+      await pc.setRemoteDescription(JSON.parse(d.data));callFlush(me);
+      const a=await pc.createAnswer();await pc.setLocalDescription(a);
+      callSend(me,'answer',JSON.stringify(pc.localDescription));
+    }else if(d.type==='answer'&&me.role==='caller'){
+      if(!me.pc||me.pc.signalingState!=='have-local-offer')return;
+      await me.pc.setRemoteDescription(JSON.parse(d.data));callFlush(me);
+    }else if(d.type==='ice'){
+      const c=JSON.parse(d.data);
+      if(me.pc&&me.pc.remoteDescription)await me.pc.addIceCandidate(c).catch(()=>{});else me.pend.push(c);
+    }
+  }catch(e){console.error(e)}
+}
+async function callListen(me){
+  const mine=()=>query(callSigs(me.callee),where('to','==',uid));
+  (await getDocs(mine()).catch(()=>({forEach(){}}))).forEach(d=>deleteDoc(d.ref).catch(()=>{}));   /* leftovers from an earlier call */
+  if(call!==me)return;
+  me.offSig=onSnapshot(mine(),sn=>sn.docChanges().forEach(c=>{
+    if(c.type!=='added')return;const d=c.doc.data();deleteDoc(c.doc.ref).catch(()=>{});
+    me.chain=me.chain.then(()=>call===me?onCallSig(me,d):0);
+  }),e=>{console.error(e);showNote("dm calls need the new rules. publish them.")});
+}
+function newCall(peer,role,peerName){
+  return {peer,callee:role==='caller'?peer:uid,role,status:'ringing',stream:null,pc:null,audio:null,pend:[],mic:true,conn:'',t0:0,peerName:peerName||'',
+    chain:Promise.resolve(),offSig:null,offDoc:null,beat:null,ringT:null,tick:setInterval(()=>{if(call)callPaint()},1000)};
+}
+async function startCall(peer){
+  if(!uid||!db||!peer||peer===uid)return;
+  if(call)return showNote("you're already in a call.");
+  if(mutedNow(myMod))return showNote("you're muted.");
+  if(!callOk())return showNote("calls need https and a browser with microphone support.");
+  if(vc)await leaveVoice();
+  let stream;
+  try{stream=await callGum()}catch(e){console.error(e);return showNote("couldn't open your microphone. allow mic access and try again.")}
+  if(call){stream.getTracks().forEach(t=>t.stop());return}
+  const me=call=newCall(peer,'caller',userName[peer]||'');me.stream=stream;
+  callPaint();
+  await callListen(me);if(call!==me)return;
+  try{await setDoc(callDoc(peer),{from:uid,name:name||'anon',status:'ringing',ts:serverTimestamp()})}
+  catch(e){console.error(e);endCall(false);return showNote(e&&e.code==='permission-denied'?"couldn't call. they may be on another call, or the new rules aren't published.":"couldn't start the call.")}
+  if(call!==me)return;
+  ringStart(true);
+  me.ringT=setTimeout(()=>{if(call===me&&me.status==='ringing'){showNote((userName[peer]||'they')+" didn't answer.");endCall(true)}},45000);
+  me.offDoc=onSnapshot(callDoc(peer),sn=>{
+    if(call!==me)return;
+    if(!sn.exists()){showNote(me.status==='active'?"the call ended.":(userName[peer]||'they')+" declined the call.");endCall(false);return}
+    if(sn.data().status==='active'&&me.status!=='active'){
+      me.status='active';me.t0=Date.now();ringStop();clearTimeout(me.ringT);
+      const pc=callPc(me);
+      pc.createOffer().then(o=>pc.setLocalDescription(o)).then(()=>callSend(me,'offer',JSON.stringify(pc.localDescription))).catch(console.error);
+      callPaint();
+    }
+  },e=>{console.error(e);endCall(false)});
+}
+/* the callee's page watches calls/{me}: a ringing doc is an incoming call, a missing doc means it ended */
+function onCallDoc(sn){
+  if(!uid)return;
+  if(!sn.exists()){
+    if(call&&call.role==='callee'){showNote(call.status==='ringing'?"missed call from "+(userName[call.peer]||call.peerName||'someone')+".":"the call ended.");endCall(false)}
+    return;
+  }
+  const x=sn.data({serverTimestamps:"estimate"}),ts=x.ts&&x.ts.toMillis?x.ts.toMillis():Date.now();
+  if(x.status!=='ringing'||call||x.from===uid||nowS()-ts>60000)return;
+  const me=call=newCall(x.from,'callee',String(x.name||'someone'));
+  callPaint();
+  const dnd=userStatus[uid]==='dnd',who=userName[x.from]||me.peerName;
+  if(!dnd){
+    ringStart(false);
+    if(document.hidden||!document.hasFocus()){document.title='('+(++unread)+') '+baseTitle;if(wantsNotif())systemNotify('call-'+x.from,who,'is calling you',' is calling',()=>{})}
+  }
+  me.ringT=setTimeout(()=>{if(call===me&&me.status==='ringing'){showNote("missed call from "+who+".");endCall(false)}},Math.max(5000,60000-(nowS()-ts)));
+}
+async function answerCall(){
+  const me=call;if(!me||me.role!=='callee'||me.status!=='ringing'||me.answering)return;
+  me.answering=true;
+  if(!callOk()){showNote("calls need https and a browser with microphone support.");return endCall(true)}
+  if(vc)await leaveVoice();
+  let stream;
+  try{stream=await callGum()}catch(e){console.error(e);showNote("couldn't open your microphone. allow mic access and try again.");return endCall(true)}
+  if(call!==me){stream.getTracks().forEach(t=>t.stop());return}
+  me.stream=stream;ringStop();clearTimeout(me.ringT);
+  await callListen(me);if(call!==me)return;
+  try{await updateDoc(callDoc(uid),{status:'active',ts:serverTimestamp()})}
+  catch(e){console.error(e);showNote("couldn't answer. the call may have ended.");return endCall(false)}
+  if(call!==me)return;
+  me.status='active';me.t0=Date.now();
+  me.beat=setInterval(()=>updateDoc(callDoc(uid),{status:'active',ts:serverTimestamp()}).catch(()=>{}),30000);   /* keeps the call from looking stale */
+  callPaint();
+}
+async function endCall(del=true){
+  const me=call;if(!me)return;call=null;
+  ringStop();clearInterval(me.beat);clearInterval(me.tick);clearTimeout(me.ringT);
+  [me.offDoc,me.offSig].forEach(f=>f&&f());
+  if(me.pc){me.pc.onicecandidate=me.pc.ontrack=me.pc.onconnectionstatechange=null;try{me.pc.close()}catch(e){}}
+  if(me.audio){me.audio.srcObject=null;me.audio.remove()}
+  if(me.stream)me.stream.getTracks().forEach(t=>t.stop());
+  callPaint();
+  if(del&&db&&uid)await deleteDoc(callDoc(me.callee)).catch(()=>{});
+}
+$('callBtn').innerHTML=IC.phone;
+$('callBtn').onclick=()=>startCall(DMPEER);
+$('callOk').onclick=answerCall;
+$('callEnd').onclick=()=>endCall(true);
+$('callMic').onclick=()=>{if(!call||!call.stream)return;call.mic=!call.mic;call.stream.getAudioTracks().forEach(t=>t.enabled=call.mic);callPaint()};
+addEventListener('pagehide',()=>{if(call&&db&&uid)deleteDoc(callDoc(call.callee)).catch(()=>{})});
+renderChans();
+</script>
+<script>
+/* ---------- Heavy motion extras: ripples, send burst, list staggers. Skipped in low-end mode and "reduce motion". ---------- */
+(()=>{
+  const root=document.documentElement,calmQ=matchMedia('(prefers-reduced-motion:reduce)'),$=id=>document.getElementById(id);
+  const off=()=>calmQ.matches||document.hidden||root.classList.contains('lowfx')||!document.body.animate;
+  document.addEventListener('visibilitychange',()=>root.classList.toggle('away',document.hidden));
+  let live=0;
+  function bit(x,y,size,css,frames,ms){
+    if(live>=48)return;
+    const d=document.createElement('i');d.setAttribute('aria-hidden','true');
+    d.style.cssText=`position:fixed;left:${x-size/2}px;top:${y-size/2}px;width:${size}px;height:${size}px;border-radius:50%;pointer-events:none;z-index:40;${css}`;
+    document.body.append(d);live++;
+    const a=d.animate(frames,{duration:ms,easing:'cubic-bezier(.16,1,.3,1)',fill:'forwards'});
+    a.onfinish=a.oncancel=()=>{d.remove();live--};
+  }
+  function burst(x,y,n){
+    for(let i=0;i<n;i++){
+      const a=Math.PI*2*i/n+Math.random()*.5,r=45+Math.random()*75;
+      bit(x,y,5+Math.random()*6,`background:${i%2?'#8fa0ff':'#e3b8ff'}`,
+        [{transform:'none',opacity:1},{transform:`translate(${Math.cos(a)*r}px,${Math.sin(a)*r}px) scale(0)`,opacity:0}],600+Math.random()*350);
+    }
+  }
+  addEventListener('pointerdown',e=>{
+    if(off())return;
+    bit(e.clientX,e.clientY,34,'border:2px solid rgba(170,185,255,.9)',[{transform:'scale(.2)',opacity:1},{transform:'scale(3.2)',opacity:0}],550);
+  },{passive:true,capture:true});
+  $('composer')?.addEventListener('submit',()=>{
+    if(off())return;
+    const r=$('send').getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,18);
+  },true);
+  /* lists get rebuilt whenever data changes, so they are only staggered when you open or switch a view */
+  function stagger(sel,dx=-50){
+    if(off())return;
+    [...document.querySelectorAll(sel)].slice(0,24).forEach((el,i)=>el.animate(
+      [{opacity:0,translate:dx+'px 0',scale:.85},{offset:.7,opacity:1,translate:-dx/8+'px 0',scale:1.03},{translate:'0 0',scale:1}],
+      {duration:550,delay:i*40,easing:'ease-out',fill:'backwards'}));
+  }
+  function watch(id,opt,fn){
+    const el=$(id);if(!el)return;let t;
+    new MutationObserver(()=>{clearTimeout(t);t=setTimeout(fn,30)}).observe(el,opt);
+  }
+  const text={childList:true,characterData:true,subtree:true},attr=f=>({attributes:true,attributeFilter:f});
+  let chan='',side='';
+  watch('chName',text,()=>{const v=$('chName').textContent;if(v===chan)return;chan=v;stagger('#feed .msg.still',-70);stagger('#chName',40)});
+  watch('sideTitle',text,()=>{const v=$('sideTitle').textContent;if(v===side)return;side=v;stagger('#sideTitle,#chList>*')});
+  let drawer=false,mem=false;
+  watch('chans',attr(['class']),()=>{const o=$('chans').classList.contains('open');if(o&&!drawer)stagger('#chList>*');drawer=o});
+  watch('side',attr(['class']),()=>{const o=$('side').classList.contains('open');if(o&&!mem)stagger('#sbody .mrow',60);mem=o});
+  let pan=false;
+  watch('panel',attr(['class']),()=>{const o=$('panel').classList.contains('open');if(o&&!pan)stagger('#plist>*',60);pan=o});
+  for(const id of ['hub','hubShop','hubQuests'])watch(id,attr(['hidden']),()=>{if(!$('hub').hidden)stagger('#shopList>*,#questList>*')});
+  watch('gate',attr(['class']),()=>{if($('gate').classList.contains('off'))setTimeout(()=>stagger('#chList>*,#sbody .mrow'),250)});
+})();
+</script>
+<script>
+/* register the service worker for offline/cached shell loading */
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
