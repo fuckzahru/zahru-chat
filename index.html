@@ -2879,7 +2879,8 @@ renderChans();
   const QUIET = 60 * 1000;            // never auto-reload twice within a minute
 
   let lastSha = null;    // sha of the remote html we last fetched (for If-None-Match)
-  let lastReload = 0;    // timestamp of the last automatic reload
+  /* persisted across reloads so a deploy lag on GitHub Pages can't cause a reload loop */
+  let lastReload = +(sessionStorage.getItem('zu:lastReload') || 0);
 
   /* user-state guards */
   const typing = () => {
@@ -2921,6 +2922,7 @@ renderChans();
 
       // Reload to pick up the new version
       lastReload = Date.now();
+      sessionStorage.setItem('zu:lastReload', String(lastReload));
       sessionStorage.setItem('zu:updated', '1');
       location.reload();
     } catch (e) { /* retry on the next tick */ }
