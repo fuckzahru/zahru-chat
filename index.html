@@ -754,6 +754,15 @@ html:not(.lowfx) input:focus,html:not(.lowfx) select:focus{scale:1.02}
 </style>
 </head>
 <body>
+<script>
+/* ---------- Service worker: instant revisits + offline shell ---------- */
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('./sw.js').then(reg=>{
+    /* if a new worker is already waiting (installed, not yet active), activate it now */
+    if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});
+  }).catch(()=>{});
+}
+</script>
 <canvas id="sky"></canvas>
 
 <div class="app">
@@ -2853,6 +2862,90 @@ renderChans();
   watch('panel',attr(['class']),()=>{const o=$('panel').classList.contains('open');if(o&&!pan)stagger('#plist>*',60);pan=o});
   for(const id of ['hub','hubShop','hubQuests'])watch(id,attr(['hidden']),()=>{if(!$('hub').hidden)stagger('#shopList>*,#questList>*')});
   watch('gate',attr(['class']),()=>{if($('gate').classList.contains('off'))setTimeout(()=>stagger('#chList>*,#sbody .mrow'),250)});
+})();
+</script>
+<script>
+/* ---------- Auto-update: pull latest index.html from the GitHub API
+   (raw.githubusercontent.com does not expose CORS headers for browser fetch).
+   The GitHub API at api.github.com/.../contents/... supports CORS and returns
+   the file content base64-encoded. We check every five minutes while the tab is visible,
+   and again whenever the user switches to the tab. We never reload while the user
+   is typing a message, in a voice call, or when the tab is hidden.
+   A "zahru chat updated" toast shows on the next page load. ---------- */
+(()=>{
+  const API = 'https://api.github.com/repos/yungglu/zahru-chat/contents/index.html?ref=main';
+  const CHECK_INTERVAL = 5 * 60 * 1000;  // re-check every 5 min while visible (stays under GitHub's 60/hr unauthenticated limit)
+
+  const QUIET = 60 * 1000;            // never auto-reload twice within a minute
+
+  let lastSha = null;    // sha of the remote html we last fetched (for If-None-Match)
+  let lastReload = 0;    // timestamp of the last automatic reload
+
+  /* user-state guards */
+  const typing = () => {
+    const box = document.getElementById('box');
+    return !!(box && box.value.trim());
+  };
+  const busy = () => {
+    const call = document.getElementById('callBox');
+    return !!(call && !call.hidden);
+  };
+  const okToReload = () => !typing() && !busy() && !document.hidden &&
+    Date.now() - lastReload > QUIET;
+
+  async function check() {
+    try {
+      // Use If-None-Match with lastSha so we only download when the file actually changed
+      const init = lastSha ? { cache: 'no-store', headers: { 'If-None-Match': lastSha } } : { cache: 'no-store' };
+      const res = await fetch(API, init);
+      if (res.status === 304) return;               // nothing changed on github
+      if (!res.ok) return;                          // rate-limited / offline → try later
+
+      const data = await res.json();
+      const html = atob(data.content);              // base64-decoded index.html
+      const sha = data.sha;
+
+      // Fetch the currently-served copy (bypasses any browser cache)
+      let served = null;
+      try {
+        const s = await fetch(location.href, { cache: 'no-store' });
+        served = s.ok ? await s.text() : null;
+      } catch (e) {}                                // local file / offline
+
+      if (served === null) return;                  // couldn't read the running copy → nothing to compare
+
+      if (served === html) { lastSha = sha; return; } // already serving the latest
+
+      // Something changed — but don't interrupt the user
+      if (!okToReload()) return;                    // wait until the user is idle
+
+      // Reload to pick up the new version
+      lastReload = Date.now();
+      sessionStorage.setItem('zu:updated', '1');
+      location.reload();
+    } catch (e) { /* retry on the next tick */ }
+  }
+
+  check();
+  const ticker = setInterval(check, CHECK_INTERVAL);
+  addEventListener('visibilitychange', () => {
+    if (!document.hidden) check();
+  });
+})();
+</script>
+<script>
+/* show a one-time toast after an automatic reload */
+(()=>{
+  if(!sessionStorage.getItem('zu:updated'))return;
+  sessionStorage.removeItem('zu:updated');
+  const toast=document.createElement('div');
+  toast.textContent='zahru chat updated';
+  toast.style.cssText='position:fixed;bottom:12px;left:50%;transform:translateX(-50%);'+
+    'background:rgba(0,0,0,.72);color:#eceeff;padding:8px 16px;border-radius:999px;'+
+    'font-size:14px;font-family:Outfit,"Segoe UI",system-ui,sans-serif;z-index:10000;'+
+    'border:1px solid rgba(255,255,255,.12);opacity:1;transition:opacity .5s ease';
+  document.body.appendChild(toast);
+  setTimeout(()=>{toast.style.opacity=0;setTimeout(()=>toast.remove(),500);},2500);
 })();
 </script>
 </body>
